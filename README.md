@@ -6,6 +6,12 @@ Asistente por Telegram para un complejo de cabañas (caso ficticio). Responde co
 
 > Todos los datos (cabañas, tarifas, políticas, huéspedes y cuenta bancaria) son ficticios.
 
+## Demo
+
+Recorrido completo grabado el 14/12/2026 (2:39, sin audio): consulta → cotización → pre-reserva → aprobación del dueño → seña con comprobante → reserva confirmada, más un caso de fechas ocupadas, una derivación al dueño, el manejo de errores y el resumen diario.
+
+https://github.com/user-attachments/assets/4052befb-7522-43c0-912a-022fb7411299
+
 ## Workflows
 
 | Archivo | Qué hace | Disparador |
@@ -69,7 +75,3 @@ Avisar errores ◄── cualquier falla de los tres workflows
 4. Reemplazar el chat ID del dueño por el propio en los nodos que le escriben al dueño.
 5. En **Settings** de cada workflow, asignar `Arrayanes - Avisar errores` como Error Workflow.
 6. Publicar los cuatro. Con el Asistente publicado, las pruebas se hacen escribiéndole al bot (no con *Execute*, porque Telegram admite un solo webhook por bot).
-
-## Demo
-
-Video de la demo (≤ 3 min): _link pendiente_
