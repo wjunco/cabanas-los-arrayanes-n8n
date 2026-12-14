@@ -1,0 +1,939 @@
+{
+  "name": "Arrayanes - Liberar vencidas",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "triggerAtMinute": 5
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "351a0cb3-e997-407d-b93a-567e40b8a3bf",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a2312265-b865-4f3f-b0d8-6749607d4ab2",
+      "name": "Leer PreReservas",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 271978480,
+          "mode": "list",
+          "cachedResultName": "Calendario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        448,
+        0
+      ],
+      "id": "167b946d-92bf-4a48-93b7-490b1569881d",
+      "name": "Leer Calendario",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Detectar vencidas — Lab 5\n// Caso A: pre-reserva PENDIENTE con vence pasado -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// Caso B: bloqueo PENDIENTE vencido sin pre-reserva -> LIBERADA, aviso solo al dueño\n// Caso C: pre-reserva SENA_PENDIENTE (aprobada, esperando la seña) con vence pasado\n//         -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// No toca bloqueos cuya pre-reserva ya esté decidida (CONFIRMADA, RECHAZADA, etc.)\n// Textos sin guion bajo ni asterisco: los Telegram de este flujo no tienen Parse Mode.\n\nconst CHAT_DUENO = '294973184';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim().replace(/^'/, '');\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst vencido = v => txt(v) !== '' && txt(v) <= ahoraTxt;\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst unicas = (items, clave) => {\n  const vistas = new Set();\n  const out = [];\n  for (const it of items) {\n    const r = it.json || {};\n    if (!txt(r[clave])) continue;\n    const k = txt(r.row_number) || txt(r[clave]);\n    if (vistas.has(k)) continue;\n    vistas.add(k);\n    out.push(r);\n  }\n  return out;\n};\n\nconst pres = unicas($('Leer PreReservas').all(), 'prereserva_id');\nconst bloqueos = unicas($('Leer Calendario').all(), 'bloqueo_id');\n\nconst blPorId = {};\nfor (const b of bloqueos) blPorId[txt(b.bloqueo_id)] = b;\n\n// Bloqueos que tienen alguna pre-reserva asociada (por bloqueo_id o por la nota)\nconst blConPre = new Set();\nfor (const p of pres) {\n  if (txt(p.bloqueo_id)) blConPre.add(txt(p.bloqueo_id));\n}\nfor (const b of bloqueos) {\n  const nota = txt(b.nota);\n  if (nota && pres.some(p => txt(p.prereserva_id) === nota)) blConPre.add(txt(b.bloqueo_id));\n}\n\nconst salida = [];\nconst marca = ahora.toFormat('yyyy-MM-dd HH:mm');\n\n// Caso A: pre-reservas pendientes vencidas\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'prereserva',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: `vencida ${marca} (sin respuesta)`,\n      texto_huesped:\n        `${nombre}, la pre-reserva de la cabaña ${cab} ${fechas} venció sin confirmación, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Pre-reserva vencida sin respuesta: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de ese pedido ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso C: pre-reservas aprobadas cuya seña no llegó a tiempo\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'SENA_PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n  const anterior = txt(p.decision_dueno);\n  const comprobante = txt(p.comprobante);\n  const detalleComprobante = comprobante\n    ? `Había llegado un comprobante el ${comprobante} que no se confirmó a tiempo.`\n    : `No llegó ningún comprobante.`;\n\n  salida.push({\n    json: {\n      tipo: 'sena_vencida',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: (anterior ? `${anterior} · ` : '') + `seña vencida ${marca}`,\n      texto_huesped:\n        `${nombre}, venció el plazo para la seña de tu pre-reserva de la cabaña ${cab} ${fechas}, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Seña vencida: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas} (plazo ${txt(p.vence)})\\n` +\n        `${detalleComprobante}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de la seña ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso B: bloqueos pendientes vencidos sin pre-reserva\nfor (const b of bloqueos) {\n  if (txt(b.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(b.vence)) continue;\n  if (blConPre.has(txt(b.bloqueo_id))) continue; // lo manejan los casos A o C, o ya está decidido\n\n  const cab = CABANAS[txt(b.cabana_id)] || txt(b.cabana_id);\n  const fechas = `del ${ddmm(b.entrada)} al ${ddmm(b.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'bloqueo_suelto',\n      tiene_prereserva: false,\n      prereserva_id: '',\n      bloqueo_id: txt(b.bloqueo_id),\n      bloqueo_encontrado: true,\n      chat_id: '',\n      chat_dueno: CHAT_DUENO,\n      nombre: '',\n      cabana_id: txt(b.cabana_id),\n      cabana: cab,\n      entrada: txt(b.entrada),\n      salida: txt(b.salida),\n      vence: txt(b.vence),\n      estado_pre: '',\n      estado_bl: 'LIBERADA',\n      decision_dueno: '',\n      texto_huesped: '',\n      texto_dueno:\n        `⏰ Bloqueo vencido sin pre-reserva: ${txt(b.bloqueo_id)}\\n` +\n        `${cab} · ${fechas} (vencía ${txt(b.vence)})\\n` +\n        `Se liberó en el Calendario.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "d39ab145-8314-41e9-868c-56af88c746d1",
+      "name": "Detectar vencidas"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 271978480,
+          "mode": "list",
+          "cachedResultName": "Calendario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "bloqueo_id": "={{ $json.bloqueo_id }}",
+            "estado": "={{ $json.estado_bl }}"
+          },
+          "matchingColumns": [
+            "bloqueo_id"
+          ],
+          "schema": [
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "origen",
+              "displayName": "origen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "id": "7d69a27f-b1dc-4c0e-89f3-b953875f9149",
+      "name": "Actualizar calendario",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "511bc539-c859-4672-9bea-79666d4a5950",
+              "leftValue": "={{ $json.tiene_prereserva }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        928,
+        192
+      ],
+      "id": "bf97b355-9b4a-4387-946f-855dc749343f",
+      "name": "¿Tiene pre-reserva?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prereserva_id": "={{ $json.prereserva_id }}",
+            "estado": "={{ $json.estado_pre }}",
+            "decision_dueno": "={{ $json.decision_dueno }}"
+          },
+          "matchingColumns": [
+            "prereserva_id"
+          ],
+          "schema": [
+            {
+              "id": "prereserva_id",
+              "displayName": "prereserva_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "decision_dueno",
+              "displayName": "decision_dueno",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1200,
+        224
+      ],
+      "id": "ee4a1e62-0ea0-4001-94b1-7ece520cb5b6",
+      "name": "Actualizar pre-reserva",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto_huesped }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        64
+      ],
+      "id": "2e5d6c82-a84e-4741-a45e-7cc8c2fb3a30",
+      "name": "Avisar al huesped",
+      "webhookId": "cc06f954-b7f4-4898-894d-8f43630d1be9",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_dueno }}",
+        "text": "={{ $json.texto_dueno }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        912,
+        -160
+      ],
+      "id": "ba4e56d4-f575-4da5-9065-89e3edd7f937",
+      "name": "Avisar al dueno",
+      "webhookId": "6deae196-e558-4e04-b5cc-e083cfaebd5a",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Detectar recordatorios — Lab 5\n// Pre-reserva PENDIENTE, sin vencer, con 4 h o más desde que se creó\n// y sin recordatorio enviado -> un recordatorio al dueño con los botones\n\nconst CHAT_DUENO = '294973184';\nconst HORAS_RECORDATORIO = 4;\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst vistas = new Set();\nconst pres = [];\nfor (const it of $('Leer PreReservas').all()) {\n  const r = it.json || {};\n  if (!txt(r.prereserva_id)) continue;\n  const k = txt(r.row_number) || txt(r.prereserva_id);\n  if (vistas.has(k)) continue;\n  vistas.add(k);\n  pres.push(r);\n}\n\nconst salida = [];\n\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (txt(p.recordatorio) !== '') continue;               // ya se mandó\n  if (txt(p.vence) !== '' && txt(p.vence) <= ahoraTxt) continue; // ya venció: lo maneja Detectar vencidas\n\n  const creada = DateTime.fromFormat(txt(p.creada), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  if (!creada.isValid) continue;\n  if (ahora < creada.plus({ hours: HORAS_RECORDATORIO })) continue; // todavía no pasaron 4 h\n\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const vence = DateTime.fromFormat(txt(p.vence), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  const venceTxt = vence.isValid\n    ? `${DIAS[vence.weekday]} ${vence.toFormat('dd/MM')} a las ${vence.toFormat('HH:mm')}`\n    : txt(p.vence);\n  const horas = Math.floor(ahora.diff(creada, 'hours').hours);\n\n  salida.push({\n    json: {\n      prereserva_id: txt(p.prereserva_id),\n      chat_dueno: CHAT_DUENO,\n      recordatorio: ahoraTxt,\n      callback_aprobar: `aprobar:${txt(p.prereserva_id)}`,\n      callback_rechazar: `rechazar:${txt(p.prereserva_id)}`,\n      texto_dueno:\n        `🔔 Recordatorio: pre-reserva sin respuesta (hace ${horas} h)\\n` +\n        `${txt(p.prereserva_id)}\\n` +\n        `Huésped: ${txt(p.nombre)} (chat ${txt(p.chat_id)})\\n` +\n        `Cabaña: ${cab} (${txt(p.cabana_id)})\\n` +\n        `Del ${ddmm(p.entrada)} al ${ddmm(p.salida)}, ${txt(p.personas)} personas\\n` +\n        `Vence el ${venceTxt}. Si no respondés, se libera sola.\\n` +\n        `¿La aprobás?`\n    }\n  });\n}\n\nreturn salida;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        192
+      ],
+      "id": "dd02eaab-6ffd-47e8-ada4-65a9eab2e9b9",
+      "name": "Detectar recordatorios"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_dueno }}",
+        "text": "={{ $json.texto_dueno }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Rechazar",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.callback_rechazar }}"
+                    }
+                  },
+                  {
+                    "text": "✅ Aprobar",
+                    "additionalFields": {
+                      "callback_data": "={{ $json.callback_aprobar }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        480
+      ],
+      "id": "65d584b3-44eb-4144-b871-ec28b078a9e2",
+      "name": "Recordar al dueno",
+      "webhookId": "3ffb9299-8034-4bd2-aca2-b4bbeceb2628",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prereserva_id": "={{ $json.prereserva_id }}",
+            "recordatorio": "={{ $json.recordatorio }}"
+          },
+          "matchingColumns": [
+            "prereserva_id"
+          ],
+          "schema": [
+            {
+              "id": "prereserva_id",
+              "displayName": "prereserva_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "decision_dueno",
+              "displayName": "decision_dueno",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "recordatorio",
+              "displayName": "recordatorio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        816,
+        480
+      ],
+      "id": "84b9468d-945f-4bc3-8369-1b3b8800ffb8",
+      "name": "Marcar recordatorio",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Leer PreReservas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer PreReservas": {
+      "main": [
+        [
+          {
+            "node": "Leer Calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Calendario": {
+      "main": [
+        [
+          {
+            "node": "Detectar vencidas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Detectar recordatorios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar vencidas": {
+      "main": [
+        [
+          {
+            "node": "Actualizar calendario",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Tiene pre-reserva?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Avisar al dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene pre-reserva?": {
+      "main": [
+        [
+          {
+            "node": "Actualizar pre-reserva",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Avisar al huesped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar recordatorios": {
+      "main": [
+        [
+          {
+            "node": "Recordar al dueno",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Marcar recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "p6Qp6qxj7rt0ZwP5",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "0e080f4d-5f0c-4dea-8def-974b06da1294",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2605c2674eb01ec31554e87623ab975751f69a5e3ffbd0c7cf9d6836cb37591a"
+  },
+  "nodeGroups": [],
+  "id": "uWvaKSLyqFEGKhLq",
+  "tags": []
+}

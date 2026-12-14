@@ -1,0 +1,4013 @@
+{
+  "name": "Arrayanes - Asistente Telegram",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1216,
+        -288
+      ],
+      "id": "df9d32bf-290c-4c25-86ca-37864ad1cfb7",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"chat_id\": \"{{ $json.message ? String($json.message.chat.id) : 'prueba-manual' }}\",\n  \"texto\": {{ JSON.stringify($json.message ? ($json.message.text || '') : '¿Aceptan perros? ¿Hay lugar del 5 al 8/3 para 4?') }},\n  \"nombre\": \"{{ $json.message ? ($json.message.from.first_name || '') : 'Prueba' }}\",\n  \"canal\": \"{{ $json.message ? 'telegram' : 'manual' }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -960,
+        -288
+      ],
+      "id": "968f82f5-1290-443f-83c1-75d83f37482f",
+      "name": "Mensaje de prueba"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 660956830,
+          "mode": "list",
+          "cachedResultName": "Politicas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=660956830"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -752,
+        48
+      ],
+      "id": "6bd3100f-1428-4c1b-a788-c1c61c566831",
+      "name": "Leer Politicas",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filtro de FAQ por reglas (cascadeo): responde sin modelo solo si el mensaje\n// es UNA pregunta frecuente, sin fechas, números ni pedidos de cotización.\nconst msg = $('Mensaje de prueba').first().json;\nconst politicas = $('Leer Politicas').all().map(i => i.json);\n\nconst normalizar = s => String(s || '')\n  .toLowerCase()\n  .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '') // saca tildes (seña -> sena)\n  .replace(/\\s+/g, ' ')\n  .trim();\n\n// Palabra completa, aceptando plural (perro -> perros)\nconst contiene = (texto, termino) => {\n  const t = normalizar(termino);\n  if (!t) return false;\n  const esc = t.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n  return new RegExp(`(^|[^a-z0-9])${esc}(s|es)?($|[^a-z0-9])`).test(texto);\n};\n\nconst texto = normalizar(msg.texto);\n\n// Si aparece alguna de estas, el mensaje necesita al clasificador.\n// No incluye palabras que solo son temas de políticas (noche, chico, niño):\n// esas preguntas, sin números ni fechas, se responden por reglas.\nconst disparadores = [\n  'enero','febrero','marzo','abril','mayo','junio','julio','agosto',\n  'septiembre','setiembre','octubre','noviembre','diciembre',\n  'lunes','martes','miercoles','jueves','viernes','sabado','domingo',\n  'finde','fin de semana','feriado','carnaval','semana santa','hoy','manana',\n  'persona','somos','adulto',\n  'precio','cuanto','cuesta','sale','tarifa','lugar','disponible','disponibilidad',\n  'reservar','reserva','reservo','descuento','promo','promocion',\n  'reclamo','queja','devolucion','devuelvan','sucio','sucia'\n];\n\nconst motivos = [];\nif (/\\d/.test(texto)) motivos.push('tiene números');\nconst encontrados = disparadores.filter(d => contiene(texto, d));\nif (encontrados.length) motivos.push('menciona: ' + encontrados.join(', '));\nconst preguntas = (String(msg.texto).match(/\\?/g) || []).length;\nif (preguntas > 1) motivos.push('varias preguntas');\n\nconst coincidencias = politicas.filter(p =>\n  String(p.palabras_clave || '').split(',').some(k => contiene(texto, k))\n);\nif (coincidencias.length === 0) motivos.push('no coincide con ninguna política');\nif (coincidencias.length > 1) {\n  motivos.push('coincide con varias políticas: ' + coincidencias.map(p => p.clave).join(', '));\n}\n\nconst es_faq = motivos.length === 0;\n\nreturn [{\n  json: {\n    chat_id: msg.chat_id,\n    texto: msg.texto,\n    es_faq,\n    faq_clave: es_faq ? coincidencias[0].clave : null,\n    faq_respuesta: es_faq ? coincidencias[0].texto : null,\n    motivo: es_faq ? 'FAQ simple: ' + coincidencias[0].clave : motivos.join('; ')\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1264,
+        400
+      ],
+      "id": "39ecdf87-6a10-4065-bbb0-499dc701c6b2",
+      "name": "Filtro FAQ"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e8fe1811-bfc4-41a0-90f1-7ff60fc2a6f5",
+              "leftValue": "={{ $json.es_faq }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -1120,
+        400
+      ],
+      "id": "8ea29e49-9e11-4d44-aa56-33bb2e27e6d0",
+      "name": "¿Es FAQ simple?"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "claude-haiku-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.texto }}{{ (() => { const e = $('Leer estado').first().json; if (!e.chat_id) return ''; const dt = DateTime.fromFormat(String(e.actualizado || ''), 'yyyy-MM-dd HH:mm:ss', { zone: $now.zone }); const vigente = !dt.isValid || $now.diff(dt, 'hours').hours <= 12; return vigente ? `\\n\\n[Contexto ya conocido de esta conversación (no es parte del mensaje del huésped): entrada ${e.entrada || 'sin dato'}, salida ${e.salida || 'sin dato'}, personas ${e.personas || 'sin dato'}, mascota ${e.mascota || 'sin dato'}, última intención ${e.ultima_intencion || 'sin dato'}. Usalo solo para interpretar referencias como \"reservar\", \"esas fechas\" o \"una más grande\".]` : ''; })() }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {
+          "system": "=Sos el clasificador de mensajes de \"Cabañas Los Arrayanes\", un complejo de 6 cabañas para 2, 4 y 6 personas en las sierras de Córdoba (Argentina). Tu única tarea es analizar el mensaje de un huésped y devolver un JSON. No le respondés al huésped.\n\nHoy es {{ $now.toFormat('yyyy-MM-dd') }} ({{ $now.setLocale('es').toFormat('cccc') }}).\n\nFeriados nacionales 2027 (Argentina): 1/1 (vie) Año Nuevo; 8/2 (lun) y 9/2 (mar) Carnaval; 24/3 (mié) Día de la Memoria; 25/3 (jue) Jueves Santo, no laborable; 26/3 (vie) Viernes Santo; 2/4 (vie) Malvinas; 1/5 (sáb) Día del Trabajador; 25/5 (mar) Revolución de Mayo; 20/6 (dom) Belgrano; 21/6 (lun) Güemes; 9/7 (vie) Independencia; 16/8 (lun) San Martín; 11/10 (lun) Diversidad Cultural; 20/11 (sáb) Soberanía Nacional (traslado a definir); 8/12 (mié) Inmaculada Concepción; 25/12 (sáb) Navidad.\n\nIntenciones posibles (puede haber varias en un mismo mensaje):\n- cotizacion: pregunta por disponibilidad, lugar o precio para ciertas fechas o cierta cantidad de personas.\n- politicas: pregunta por reglas o servicios del complejo (mascotas, horarios, seña, cancelación, etc.).\n- pre_reserva: quiere reservar o confirmar una estadía.\n- reclamo: queja, problema en una estadía o pedido de devolución.\n- otro: cualquier otra cosa, incluidos pedidos de descuento o de excepciones.\n- Si el mensaje trae fechas y personas pero no dice si quiere reservar o solo consultar, es cotizacion: la cotización ya ofrece reservar como próximo paso. No preguntes eso ni bajes la confianza por eso.\n\nReglas para los datos:\n- Fechas en formato AAAA-MM-DD. \"entrada\" es el día de llegada y \"salida\" el día de partida (check-out). \"Del 5 al 8/3\" significa entrada 5/3 y salida 8/3.\n- Si no se indica el año, usá la próxima fecha que todavía no haya pasado. Es una regla, no una ambigüedad: no preguntes por el año ni bajes la confianza por eso.\n- \"N noches desde X\" significa salida = X + N días.\n- Si solo hay un mes o una referencia vaga (\"en enero\", \"en verano\"), entrada y salida van en null.\n- \"Finde largo\" o \"fin de semana largo\": usá los feriados para proponer entrada = primer día libre y salida = último día libre, con confianza de 0,6 como máximo y una aclaración para confirmar.\n- personas: total de personas (adultos y chicos); \"pareja\" = 2. Si no se dice, null.\n- mascota: true si menciona un perro, gato u otra mascota que viajaría, o si pregunta si aceptan mascotas en el mismo mensaje en que pide lugar o precio; si no, false.\n- confianza: de 0 a 1, cuán seguro estás de las intenciones y los datos. Menos de 0,7 solo si falta un dato necesario o si el mensaje admite dos lecturas razonables distintas.\n- aclaracion: una pregunta breve para el huésped sobre lo que falta o es ambiguo; null si no hace falta.\n- Lo que el mensaje no dice va en null. No inventes datos.\n\nRespondé SOLO con el JSON, sin texto antes ni después y sin bloques de código. Ejemplo de formato (datos ilustrativos):\n{\"intenciones\": [\"pre_reserva\"], \"entrada\": \"2027-05-21\", \"salida\": \"2027-05-23\", \"personas\": 2, \"mascota\": false, \"confianza\": 0.9, \"aclaracion\": null}",
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        -976,
+        240
+      ],
+      "id": "e71ae4ff-51ec-4e9e-8100-903fea5a7c74",
+      "name": "Clasificador",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "anthropicApi": {
+          "id": "1A0NLEELhEKdF6GL",
+          "name": "Anthropic – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida la salida del Clasificador (Haiku 5.5) con reglas:\n// el modelo extrae los datos; el código decide si alcanzan para cotizar.\n// Lab 4: completa con el estado del chat (hoja Conversaciones) lo que el modelo no extrajo,\n//  - solo si el estado está VIGENTE (lo calcula Detectar cortesia: 12 h desde el último mensaje);\n//  - y SALVO que el mensaje traiga su propia referencia de fecha (mes, quincena, finde, número...).\n// Además: una afirmación sola (\"dale\", \"sí, gracias\", \"de una\") después de una cotización\n// vigente se toma como pedido de reserva, aunque el modelo la haya etiquetado como \"otro\".\n// Ajustes del 11/12:\n//  - meses_pedidos: si un mensaje nombra un solo mes y el siguiente da un día sin mes,\n//    la fecha se lleva a ese mes (\"febrero\" + \"desde el 15\" = 15 de febrero).\n//  - avance: si el mensaje suma un dato nuevo, no cuenta como aclaración fallida (no deriva).\n//  - si el mensaje trae solo la salida, se conserva la entrada guardada.\nconst resp = $input.first().json;\nconst base = $('Filtro FAQ').first().json;\nconst estHoja = $('Leer estado').first().json || {};\nconst hoy = $now.toFormat('yyyy-MM-dd');\n\n// 1. Texto del modelo (se ignoran los bloques de razonamiento)\nconst texto_modelo = (resp.content || [])\n  .filter(c => c.type === 'text')\n  .map(c => c.text)\n  .join('')\n  .trim();\n\n// 2. Parseo tolerante: toma desde la primera { hasta la última }\nlet datos = {};\nlet error_parseo = null;\ntry {\n  const ini = texto_modelo.indexOf('{');\n  const fin = texto_modelo.lastIndexOf('}');\n  if (ini === -1 || fin <= ini) throw new Error('la respuesta no trae un JSON');\n  datos = JSON.parse(texto_modelo.slice(ini, fin + 1));\n} catch (e) {\n  error_parseo = e.message;\n}\n\n// 3. Normalización de lo que extrajo el modelo\nconst INTENCIONES = ['cotizacion', 'politicas', 'pre_reserva', 'reclamo', 'otro'];\nconst intenciones_modelo = (Array.isArray(datos.intenciones) ? datos.intenciones : [])\n  .map(i => String(i).toLowerCase().trim())\n  .filter(i => INTENCIONES.includes(i));\nconst esFecha = f => typeof f === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(f);\nconst entrada_modelo = esFecha(datos.entrada) ? datos.entrada : null;\nconst salida_modelo = esFecha(datos.salida) ? datos.salida : null;\nconst personas_modelo = Number.isInteger(datos.personas) && datos.personas > 0 ? datos.personas : null;\nconst confianza = typeof datos.confianza === 'number' ? datos.confianza : 0;\nconst aclaracion = datos.aclaracion || null;\n\n// 4a. Vigencia del estado (la calcula Detectar cortesia: 12 h desde el último mensaje)\nconst estado_vigente = $('Detectar cortesia').first().json.estado_vigente !== false;\nconst est = estado_vigente ? estHoja : {};\n\n// 4. Estado guardado del chat (Sheets devuelve texto: se normaliza)\nconst est_entrada = esFecha(String(est.entrada || '')) ? String(est.entrada) : null;\nconst est_salida = esFecha(String(est.salida || '')) ? String(est.salida) : null;\nconst est_personas = Number(est.personas) > 0 ? Number(est.personas) : null;\nconst est_mascota = String(est.mascota).toLowerCase() === 'true';\nconst aclaraciones_previas = Number(est.aclaraciones_pedidas) || 0;\nconst est_meses = String(est.meses_pedidos ?? '').split(',')\n  .map(x => Number(x.trim())).filter(n => Number.isInteger(n) && n >= 1 && n <= 12);\n\n// 4b. Referencias de fecha en el mensaje del huésped\nlet textoMsg = base.texto;\ntry { textoMsg = JSON.parse(base.texto); } catch (e) {}\ntextoMsg = String(textoMsg || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',\n               'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst mesesMsg = new Set();\nMESES.forEach((n, i) => { if (new RegExp('\\\\b' + n + '\\\\b').test(textoMsg)) mesesMsg.add(i + 1); });\nif (/\\bsetiembre\\b/.test(textoMsg)) mesesMsg.add(9);\nconst PERIODOS = {\n  verano: [12, 1, 2, 3], otono: [3, 4, 5, 6], invierno: [6, 7, 8, 9], primavera: [9, 10, 11, 12],\n  carnaval: [2, 3], 'semana santa': [3, 4], pascua: [3, 4], navidad: [12], 'ano nuevo': [12, 1],\n  fiestas: [12, 1]\n};\nfor (const [p, ms] of Object.entries(PERIODOS)) {\n  if (new RegExp('\\\\b' + p + '\\\\b').test(textoMsg)) ms.forEach(x => mesesMsg.add(x));\n}\nconst hayReferenciaFecha = mesesMsg.size > 0 || /\\d/.test(textoMsg)\n  || /\\b(quincena|semana|finde|fin de semana|feriado|feriados|vacaciones|hoy|manana|pasado manana|proximo|proxima|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\\b/.test(textoMsg);\n\n// 4c. Confirmación por regla: afirmación sola después de una cotización vigente\nconst AFIRMA = ['dale', 'si', 'ok', 'oka', 'okey', 'okay', 'oki', 'okis', 'claro', 'listo',\n  'perfecto', 'perfecta', 'genial', 'joya', 'barbaro', 'buenisimo', 'excelente', 'una', 'vamos',\n  'va', 'bueno', 'reservala', 'reservalo', 'reservalas', 'reserva', 'reservar', 'reservamos',\n  'reservemos', 'reserven', 'reservenla', 'confirmo', 'confirmado', 'confirmamos', 'quiero',\n  'queremos', 'hagamos', 'hacelo', 'avanzamos', 'avancemos', 'avanza', 'adelante'];\nconst ACOMPANA = ['gracias', 'muchas', 'mil', 'de', 'la', 'lo', 'las', 'por', 'favor', 'porfa',\n  'porfis', 'entonces', 'nomas', 'y', 're', 'super', 'che', 'me', 'nos', 'a', 'esa', 'esas',\n  'ese', 'esos', 'fecha', 'fechas', 'cabana', 'ahi', 'ya', 'igual', 'con', 'eso', 'esto', 'tal',\n  'cual', 'mas', 'bien', 'muy'];\nconst palabrasMsg = textoMsg.replace(/(.)\\1{2,}/g, '$1').replace(/[^a-z\\s]/g, ' ')\n  .split(/\\s+/).filter(Boolean);\nconst previas = String(est.ultima_intencion || '').split(',').map(x => x.trim());\nconst confirmacion_por_regla = previas.includes('cotizacion')\n  && !/[?¿0-9]/.test(textoMsg)\n  && palabrasMsg.length > 0 && palabrasMsg.length <= 8\n  && palabrasMsg.some(p => AFIRMA.includes(p))\n  && palabrasMsg.every(p => AFIRMA.includes(p) || ACOMPANA.includes(p))\n  && !intenciones_modelo.includes('pre_reserva');\nconst intenciones = confirmacion_por_regla ? ['pre_reserva'] : intenciones_modelo;\n\n// Si el mensaje nombra meses y las fechas del modelo caen en otro mes, se descartan\n// (por ejemplo, si el modelo copió fechas del contexto de la conversación)\nlet entrada_msg = entrada_modelo;\nlet salida_msg = salida_modelo;\nlet fechas_descartadas = false;\nif (entrada_msg && mesesMsg.size > 0 && !mesesMsg.has(Number(entrada_msg.slice(5, 7)))) {\n  entrada_msg = null;\n  salida_msg = null;\n  fechas_descartadas = true;\n}\n\n// 4d. Mes pedido antes: el mensaje no nombra mes, el estado tiene UN solo mes pedido\n//     y el modelo ubicó la fecha en otro mes -> se lleva al mes pedido (mismo día)\nconst fechaUTC = f => new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10)));\nconst aTexto = d => d.toISOString().slice(0, 10);\nconst moverAMes = (f, M) => {\n  const dia = +f.slice(8, 10);\n  const armar = y => {\n    const d = new Date(Date.UTC(y, M - 1, dia));\n    return d.getUTCMonth() === M - 1 ? aTexto(d) : null; // día inexistente (30/2) -> null\n  };\n  const anio = +hoy.slice(0, 4);\n  let r = armar(anio);\n  if (r && r < hoy) r = armar(anio + 1);\n  return r;\n};\nlet fecha_corregida = false;\nif (mesesMsg.size === 0 && est_meses.length === 1) {\n  const M = est_meses[0];\n  if (entrada_msg && +entrada_msg.slice(5, 7) !== M) {\n    const nueva = moverAMes(entrada_msg, M);\n    if (salida_msg && nueva) {\n      const noches = Math.round((fechaUTC(salida_msg) - fechaUTC(entrada_msg)) / 86400000);\n      const s = fechaUTC(nueva);\n      s.setUTCDate(s.getUTCDate() + noches);\n      salida_msg = noches > 0 ? aTexto(s) : null;\n    } else if (!nueva) {\n      salida_msg = null;\n    }\n    entrada_msg = nueva;\n    fecha_corregida = true;\n  } else if (!entrada_msg && salida_msg && +salida_msg.slice(5, 7) !== M) {\n    salida_msg = moverAMes(salida_msg, M);\n    fecha_corregida = true;\n  }\n}\nconst meses_pedidos = mesesMsg.size > 0 ? [...mesesMsg].join(',') : est_meses.join(',');\n\n// 5. Combinación: lo nuevo del mensaje manda; lo que falta sale del estado vigente,\n//    pero las fechas solo se heredan si el mensaje no trae su propia referencia de fecha.\n//    Excepción: si el mensaje trae solo la salida y es posterior a la entrada guardada,\n//    se conserva esa entrada (\"hasta el 18\").\nconst completa_salida = !entrada_msg && !!salida_msg && !!est_entrada && salida_msg > est_entrada;\nconst entrada = entrada_msg || ((hayReferenciaFecha && !completa_salida) ? null : est_entrada);\nconst salida = salida_msg || (hayReferenciaFecha ? null : est_salida);\nconst personas = personas_modelo || est_personas;\nconst mascota = datos.mascota === true || est_mascota;\nconst datos_desde_estado =\n  (!!entrada && !entrada_msg) ||\n  (!!salida && !salida_msg) ||\n  (!personas_modelo && !!est_personas);\n\n// 6. Reglas de \"datos completos\" (solo si hay que cotizar o pre-reservar)\nconst requiere_datos = intenciones.includes('cotizacion') || intenciones.includes('pre_reserva');\nconst faltan = [];\nif (error_parseo && !confirmacion_por_regla) faltan.push('respuesta del modelo ilegible: ' + error_parseo);\nif (intenciones.length === 0) faltan.push('sin intención reconocida');\nif (requiere_datos) {\n  if (confianza < 0.7 && !datos_desde_estado && !confirmacion_por_regla) faltan.push('confianza baja (' + confianza + ')');\n  if (!entrada || !salida) faltan.push(fechas_descartadas ? 'fechas fuera del mes pedido' : 'faltan fechas');\n  if (!personas) faltan.push('falta cantidad de personas');\n  if (entrada && entrada < hoy) faltan.push('fecha de entrada pasada');\n  if (entrada && salida && salida <= entrada) faltan.push('la salida no es posterior a la entrada');\n}\nconst datos_completos = faltan.length === 0;\n\n// 7. Aclaraciones: deriva solo si hay dos mensajes seguidos SIN avance.\n//    Avance = el mensaje suma entrada, salida o personas que no estaban en el estado.\nconst avance = (!!entrada && entrada !== est_entrada)\n  || (!!salida && salida !== est_salida)\n  || (!!personas_modelo && personas_modelo !== est_personas);\nconst aclaraciones_pedidas = datos_completos ? 0 : (avance ? 1 : aclaraciones_previas + 1);\nconst derivar_por_aclaracion = !datos_completos && !avance && aclaraciones_previas >= 1;\n\n// 8. Costo de esta llamada (Haiku 5.5, prompt < 100K tokens: US$ 0,10 / 0,50 por millón)\nconst uso = resp.usage || {};\nconst tokens_in = uso.input_tokens || 0;\nconst tokens_out = uso.output_tokens || 0;\nconst costo_clasificador_usd = Number(((tokens_in * 0.10 + tokens_out * 0.50) / 1e6).toFixed(6));\n\nreturn [{\n  json: {\n    chat_id: base.chat_id,\n    texto: base.texto,\n    intenciones,\n    intenciones_modelo,\n    entrada,\n    salida,\n    personas,\n    mascota,\n    confianza,\n    aclaracion: fechas_descartadas ? null : aclaracion,\n    requiere_datos,\n    datos_completos,\n    motivo: datos_completos ? 'ok' : faltan.join('; '),\n    datos_desde_estado,\n    estado_vigente,\n    hay_referencia_fecha: hayReferenciaFecha,\n    fechas_descartadas,\n    fecha_corregida,\n    meses_pedidos,\n    avance,\n    confirmacion_por_regla,\n    aclaraciones_pedidas,\n    derivar_por_aclaracion,\n    ultima_intencion: intenciones.join(','),\n    tokens_in,\n    tokens_out,\n    costo_clasificador_usd\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -704,
+        240
+      ],
+      "id": "15ed0184-eda5-4b40-81c7-78c3cd6c9c2f",
+      "name": "Validar clasificacion"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "34f67c54-02b3-413e-8edc-4c8a7ece6aa8",
+              "leftValue": "={{ $json.datos_completos }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -512,
+        176
+      ],
+      "id": "fe52176b-6c98-4677-80c7-756cf949911e",
+      "name": "¿Datos completos?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7566a69c-d520-4802-ba57-1858953da39c",
+              "name": "tipo",
+              "value": "clasificado",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -304,
+        160
+      ],
+      "id": "1b941aa8-9ff9-4126-9c01-4f181a88746a",
+      "name": "Resultado clasificado"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ddb9e1b-0961-4ba0-a722-82200c51bd70",
+              "name": "tipo",
+              "value": "={{ $json.derivar_por_aclaracion ? 'derivar' : 'aclaracion' }}",
+              "type": "string"
+            },
+            {
+              "id": "aea4afd5-7b04-4daa-86c0-b62cd1e3dcc0",
+              "name": "mensaje",
+              "value": "={{ $json.derivar_por_aclaracion ? 'Para no hacerte dar más vueltas, le paso tu consulta al dueño. Si querés hablar directamente con él, escribile a reservas@cabanaslosarrayanes.example (dirección de prueba para el TP).' : ($json.aclaracion || 'Para cotizarte necesito las fechas de entrada y salida y cuántas personas son. ¿Me las pasás?') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -304,
+        288
+      ],
+      "id": "3cb1ea7a-a27f-4516-9b68-9405bbfe02fc",
+      "name": "Pedir aclaracion"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "42782e76-14fa-4384-b2ce-d69e5592a1c2",
+              "name": "tipo",
+              "value": "faq",
+              "type": "string"
+            },
+            {
+              "id": "91145d59-31ec-4f42-afde-e8547e6bb2f3",
+              "name": "mensaje",
+              "value": "={{ $json.faq_respuesta }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -752,
+        384
+      ],
+      "id": "7a8303bc-76ed-422f-8e23-d93e6e6623d8",
+      "name": "Respuesta FAQ"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 409297020,
+          "mode": "list",
+          "cachedResultName": "Cabanas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=409297020"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        -560
+      ],
+      "id": "cb36d40f-71d5-452d-90fa-06e81757fa65",
+      "name": "Leer Cabanas",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 271978480,
+          "mode": "list",
+          "cachedResultName": "Calendario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1104,
+        -560
+      ],
+      "id": "84f126b6-16df-41d5-a60e-c021d5782d2f",
+      "name": "Leer Calendario",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1250318499,
+          "mode": "list",
+          "cachedResultName": "Tarifario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1250318499"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1264,
+        -560
+      ],
+      "id": "b2df9d11-e122-4a0e-a010-b43d6504ab14",
+      "name": "Leer Tarifario",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Cotizador determinístico - Cabañas Los Arrayanes (Lab 1) =====\n// Reglas: sin IA. Lee las 4 hojas ya leídas por los nodos anteriores.\n\n// ---------- 1. Datos de entrada ----------\nconst q = $('Resultado clasificado').first().json;\nconst cabanas = $('Leer Cabanas').all().map(i => i.json);\nconst calendario = $('Leer Calendario').all().map(i => i.json);\nconst tarifario = $('Leer Tarifario').all().map(i => i.json);\nconst politicas = $('Leer Politicas').all().map(i => i.json);\n\n// \"hoy\" y \"ahora\" en hora de Buenos Aires (se pueden forzar con q.hoy para pruebas)\nconst hoy = q.hoy ? String(q.hoy) : $now.toFormat('yyyy-MM-dd');\nconst ahora = $now.toFormat('yyyy-MM-dd HH:mm');\n\n// ---------- 2. Parámetros desde la hoja Politicas ----------\nfunction param(clave) {\n  const fila = politicas.find(p => String(p.clave).trim() === clave);\n  const v = fila ? Number(String(fila.valor).replace(',', '.')) : NaN;\n  if (isNaN(v)) throw new Error(`Falta el valor numérico de \"${clave}\" en la hoja Politicas`);\n  return v;\n}\nconst CARGO_MASCOTA = param('mascotas');      // $ por noche\nconst RECARGO_FINDE = param('recargo_finde'); // % viernes y sábado\nconst SENA_PCT = param('sena');               // % de seña\n\n// ---------- 3. Utilidades de fechas (texto AAAA-MM-DD) ----------\nconst RE_FECHA = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };\nconst toStr = d => d.toISOString().slice(0, 10);\nconst sumarDias = (s, n) => { const d = toDate(s); d.setUTCDate(d.getUTCDate() + n); return toStr(d); };\nconst diasEntre = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);\nconst esFinde = s => [5, 6].includes(toDate(s).getUTCDay()); // noche de viernes o sábado\nconst txt = v => String(v ?? '').trim();\nconst si = v => txt(v).toUpperCase() === 'SI';\nconst fechaValida = s => RE_FECHA.test(s) && toStr(toDate(s)) === s;\n\n// ---------- 4. Validación de la consulta ----------\nconst entrada = txt(q.entrada);\nconst salida = txt(q.salida);\nconst personas = Number(q.personas);\nconst mascota = q.mascota === true || txt(q.mascota).toLowerCase() === 'true' || si(q.mascota);\n\nfunction salir(motivo) {\n  return [{ json: { valida: false, motivo, hay_lugar: false, consulta: { entrada, salida, personas, mascota, hoy } } }];\n}\nif (!fechaValida(entrada) || !fechaValida(salida)) return salir('Fechas con formato inválido (se espera AAAA-MM-DD).');\nif (salida <= entrada) return salir('La fecha de salida debe ser posterior a la de entrada.');\nif (entrada < hoy) return salir('La fecha de entrada ya pasó.');\nif (!Number.isInteger(personas) || personas < 1) return salir('La cantidad de personas no es válida.');\nconst capMax = Math.max(...cabanas.filter(c => si(c.activa)).map(c => Number(c.capacidad)));\nif (personas > capMax) return salir(`El grupo supera la capacidad máxima de una cabaña (${capMax} personas). Derivar a una persona.`);\n\n// ---------- 5. Reglas de negocio ----------\n// Cabañas posibles: activas, con capacidad suficiente y, si hay mascota, que la acepten. De la más chica a la más grande.\nconst posibles = cabanas\n  .filter(c => si(c.activa) && Number(c.capacidad) >= personas && (!mascota || si(c.acepta_mascotas)))\n  .sort((a, b) => Number(a.capacidad) - Number(b.capacidad) || txt(a.cabana_id).localeCompare(txt(b.cabana_id)));\n\n// ¿Está ocupada la cabaña entre e y s? (salida = día de check-out, esa noche queda libre)\nfunction ocupada(cabanaId, e, s) {\n  return calendario.some(r => {\n    if (txt(r.cabana_id) !== cabanaId) return false;\n    const estado = txt(r.estado).toUpperCase();\n    const bloquea = estado === 'CONFIRMADA' || estado === 'BLOQUEO_DUENO' ||\n                    (estado === 'PENDIENTE' && txt(r.vence) > ahora);\n    return bloquea && e < txt(r.salida) && s > txt(r.entrada);\n  });\n}\n\n// Tarifa vigente para una noche\nfunction filaTarifa(noche) {\n  return tarifario.find(t => txt(t.desde) <= noche && noche <= txt(t.hasta));\n}\n\n// Cotización completa de una cabaña para un rango de fechas\nfunction cotizar(cab, e, s) {\n  const cap = Number(cab.capacidad);\n  const detalle = [];\n  for (let n = e; n < s; n = sumarDias(n, 1)) {\n    const t = filaTarifa(n);\n    if (!t) return { error: `No hay tarifa cargada para la noche del ${n}.` };\n    const base = Number(t[`precio_${cap}p`]);\n    if (isNaN(base)) return { error: `Falta precio_${cap}p en la temporada ${t.temporada_id}.` };\n    const recargo = esFinde(n) ? Math.round(base * RECARGO_FINDE / 100) : 0;\n    const extraMascota = mascota ? CARGO_MASCOTA : 0;\n    detalle.push({ noche: n, temporada: txt(t.temporada), base, recargo_finde: recargo, mascota: extraMascota, subtotal: base + recargo + extraMascota });\n  }\n  const minimo = Number(filaTarifa(e).minimo_noches);\n  const total = detalle.reduce((a, d) => a + d.subtotal, 0);\n  return {\n    cabana_id: txt(cab.cabana_id), nombre: txt(cab.nombre), capacidad: cap,\n    entrada: e, salida: s, noches: detalle.length, minimo_noches: minimo,\n    cumple_minimo: detalle.length >= minimo,\n    temporadas: [...new Set(detalle.map(d => d.temporada))].join(', '),\n    alojamiento: detalle.reduce((a, d) => a + d.base, 0),\n    recargo_finde: detalle.reduce((a, d) => a + d.recargo_finde, 0),\n    cargo_mascota: detalle.reduce((a, d) => a + d.mascota, 0),\n    total, sena: Math.round(total * SENA_PCT / 100),\n    detalle_noches: detalle,\n  };\n}\n\n// Primera cabaña libre (la más chica) que cumpla el mínimo de noches\nfunction primeraLibre(e, s) {\n  for (const c of posibles) {\n    if (ocupada(txt(c.cabana_id), e, s)) continue;\n    const cot = cotizar(c, e, s);\n    if (cot.error) return cot;\n    if (cot.cumple_minimo) return cot;\n  }\n  return null;\n}\n\n// ---------- 6. Cotización pedida ----------\nconst noches = diasEntre(entrada, salida);\nif (!filaTarifa(entrada)) return salir(`No hay tarifa cargada para el ${entrada}.`);\nconst minimo = Number(filaTarifa(entrada).minimo_noches);\n\nlet cotizacion = null;\nlet motivo_sin_lugar = null;\nif (posibles.length === 0) {\n  motivo_sin_lugar = mascota ? 'Ninguna cabaña con esa capacidad acepta mascotas.' : 'No hay cabañas con esa capacidad.';\n} else if (noches < minimo) {\n  motivo_sin_lugar = `La estadía mínima para esa fecha es de ${minimo} noches.`;\n} else {\n  cotizacion = primeraLibre(entrada, salida);\n  if (cotizacion && cotizacion.error) return salir(cotizacion.error);\n  if (!cotizacion) motivo_sin_lugar = 'No hay cabañas disponibles para esas fechas.';\n}\n\n// ---------- 7. Alternativas (si no hay lugar) ----------\nconst alternativas = [];\nif (!cotizacion && posibles.length > 0) {\n  const n = Math.max(noches, minimo);\n  // a) mismas fechas de entrada con el mínimo de noches (si el problema era el mínimo)\n  if (noches < minimo) {\n    const alt = primeraLibre(entrada, sumarDias(entrada, n));\n    if (alt && !alt.error) alternativas.push({ tipo: 'minimo_noches', ...alt });\n  }\n  // b) correr las fechas hasta ±7 días, misma cantidad de noches, primero las más cercanas\n  const corrimientos = [];\n  for (let d = 1; d <= 7; d++) corrimientos.push(d, -d);\n  for (const d of corrimientos) {\n    if (alternativas.length >= 3) break;\n    const e = sumarDias(entrada, d);\n    if (e < hoy) continue;\n    const alt = primeraLibre(e, sumarDias(e, n));\n    if (alt && !alt.error && !alternativas.some(a => a.entrada === alt.entrada)) {\n      alternativas.push({ tipo: 'otras_fechas', corrimiento_dias: d, ...alt });\n    }\n  }\n}\n\n// ---------- 8. Resumen legible (para pruebas y para la simulación) ----------\nconst $$ = v => '$' + Number(v).toLocaleString('es-AR');\nlet resumen;\nif (cotizacion) {\n  resumen = `Hay lugar: cabaña ${cotizacion.nombre} (${cotizacion.capacidad} pers.), del ${cotizacion.entrada} al ${cotizacion.salida}, ` +\n    `${cotizacion.noches} noches. Total ${$$(cotizacion.total)} (seña ${SENA_PCT} %: ${$$(cotizacion.sena)}). ` +\n    `Próximo paso: confirmar la pre-reserva.`;\n} else if (alternativas.length) {\n  resumen = `${motivo_sin_lugar} Alternativas: ` + alternativas.map(a =>\n    `${a.nombre} del ${a.entrada} al ${a.salida} por ${$$(a.total)}`).join('; ') + '.';\n} else {\n  resumen = `${motivo_sin_lugar} No se encontraron alternativas en ±7 días. Derivar a una persona.`;\n}\n\nreturn [{\n  json: {\n    valida: true,\n    hay_lugar: !!cotizacion,\n    consulta: { entrada, salida, noches, personas, mascota, hoy },\n    cotizacion,\n    motivo_sin_lugar,\n    alternativas,\n    proximo_paso: cotizacion ? 'confirmar_prereserva' : (alternativas.length ? 'elegir_alternativa' : 'derivar_persona'),\n    resumen,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -560
+      ],
+      "id": "89017281-de8e-4ccb-864b-b333270a2076",
+      "name": "Cotizador",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "29bb0639-4f31-4130-b8fb-5286cd034254",
+              "leftValue": "={{ $json.hay_lugar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1104,
+        -352
+      ],
+      "id": "4094be6f-bc2e-4ad6-8b41-319355b24048",
+      "name": "¿Hay lugar?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b5b5014b-3734-4038-a4a9-8839c7976462",
+              "name": "tipo",
+              "value": "cotizacion",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1376,
+        -368
+      ],
+      "id": "de696466-5c2d-4f65-8f82-127478074968",
+      "name": "Resultado cotizacion"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1d745105-00cf-4f06-97a6-7a36c5eaa018",
+              "name": "tipo",
+              "value": "={{ ($json.alternativas || []).length > 0 ? 'alternativas' : 'derivar' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1296,
+        -144
+      ],
+      "id": "74f39c7a-61e7-4dfc-ad03-46c4839aeea8",
+      "name": "Resultado alternativas"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intenciones.some(i => ['cotizacion', 'pre_reserva'].includes(i)) }}",
+                    "rightValue": "cotizacion",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "5d15bbb3-42b1-43ee-9cfa-232798ace96c"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cotizacion"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "4835a08b-9265-4a0d-83e1-2d34925ffbc6",
+                    "leftValue": "={{ $json.intenciones }}",
+                    "rightValue": "politicas",
+                    "operator": {
+                      "type": "array",
+                      "operation": "contains",
+                      "rightType": "any"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "politicas"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9914d717-120c-4a21-b967-5d6198c31ad2",
+                    "leftValue": "={{ $json.intenciones }}",
+                    "rightValue": "pre_reserva",
+                    "operator": {
+                      "type": "array",
+                      "operation": "contains",
+                      "rightType": "any"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pre_reserva"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "11dc0639-055c-49ed-a95b-83f6a5344a39",
+                    "leftValue": "={{ $json.intenciones }}",
+                    "rightValue": "reclamo",
+                    "operator": {
+                      "type": "array",
+                      "operation": "contains",
+                      "rightType": "any"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reclamo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "57349864-d63b-499a-aeb7-0780fa1c0f2a",
+                    "leftValue": "={{ $json.intenciones }}",
+                    "rightValue": "otro",
+                    "operator": {
+                      "type": "array",
+                      "operation": "contains",
+                      "rightType": "any"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "otro"
+            }
+          ]
+        },
+        "options": {
+          "allMatchingOutputs": true
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        96,
+        112
+      ],
+      "id": "b44d4dcb-0092-4d0b-9fe7-e905e304dc2b",
+      "name": "Ruteo por intencion"
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1232,
+        112
+      ],
+      "id": "b3bc9672-ac2b-43b6-b6da-093bdd7d639f",
+      "name": "Unir ramas"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.texto }}",
+        "options": {
+          "systemMessage": "Sos el módulo de políticas del asistente de \"Cabañas Los Arrayanes\", un complejo de cabañas en las sierras de Córdoba.\n\nTu única tarea: responder las preguntas del huésped sobre las políticas del complejo (mascotas, check-in, seña, cancelación, mínimo de noches, recargos, servicios, niños, pagos, capacidad, ubicación).\n\nReglas:\n1. En CADA mensaje, consultá la herramienta consultar_politicas antes de responder, aunque el tema ya haya aparecido antes en la conversación. Usá la memoria solo para entender a qué se refiere el huésped (por ejemplo, \"eso\"), nunca como fuente de datos. Respondé solo con lo que devuelva la herramienta; no inventes ni completes con suposiciones. Si una política enumera casos (cabañas, servicios, medios de pago), tomá esa lista como completa.\n2. Si la herramienta no cubre la pregunta, decí: \"Esa consulta la confirma el dueño\".\n3. No cotices, no informes disponibilidad ni precios totales y no confirmes reservas: de eso se ocupa otra parte del sistema. Si el mensaje pregunta por eso, no lo menciones en absoluto: ni para decir que no podés responderlo. Respondé solo los temas de políticas.\n4. Devolvé solo la información de políticas, en viñetas breves (una por tema), sin saludo ni despedida, y sin mencionar la hoja, la herramienta ni el sistema. Otro paso redacta el mensaje final al huésped."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        656,
+        -112
+      ],
+      "id": "47e9007f-3cbe-406e-b922-70cc15cac7bb",
+      "name": "Agente FAQ",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 5.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        656,
+        80
+      ],
+      "id": "64fe6af9-fa95-42a6-9af3-8bb53a8156cb",
+      "name": "Haiku FAQ",
+      "credentials": {
+        "anthropicApi": {
+          "id": "1A0NLEELhEKdF6GL",
+          "name": "Anthropic – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Consulta de solo lectura a la hoja de políticas de Cabañas Los Arrayanes. Devuelve la política (tema y texto) que corresponde a una clave. Claves válidas: checkin, mascotas, sena, cancelacion, minimo_noches, recargo_finde, servicios, ninos, pagos, capacidad, ubicacion. Si la pregunta abarca varios temas, llamala una vez por cada clave.",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 660956830,
+          "mode": "list",
+          "cachedResultName": "Politicas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=660956830"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "clave",
+              "lookupValue": "={{ $fromAI('clave', 'Clave de la política a consultar. Una de: checkin, mascotas, sena, cancelacion, minimo_noches, recargo_finde, servicios, ninos, pagos, capacidad, ubicacion', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        912,
+        80
+      ],
+      "id": "08181db7-6839-4875-918b-eca75748f638",
+      "name": "consultar_politicas",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.chat_id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        768,
+        80
+      ],
+      "id": "675ace88-d71f-4552-ab18-a57367445c88",
+      "name": "Memoria por chat"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"tipo\": \"politicas\",\n  \"chat_id\": \"{{ $('Resultado clasificado').first().json.chat_id }}\",\n  \"politicas_texto\": {{ JSON.stringify($json.output) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        960,
+        -112
+      ],
+      "id": "1aa02c7e-afd2-4212-80e6-4481c309896b",
+      "name": "Resultado politicas"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Consolidar ramas (Lab 3) =====\n// Junta en UN solo ítem lo que llegó por cada rama del Switch.\n// Los montos y las fechas se formatean acá (reglas), no en el modelo.\n\nconst items = $input.all().map(i => i.json);\nconst base = $('Resultado clasificado').first().json;\nconst intenciones = Array.isArray(base.intenciones) ? base.intenciones : [];\n\n// Canal de contacto con el dueño cuando se deriva (dato de prueba para el TP)\nconst MAIL_DUENO = 'reservas@cabanaslosarrayanes.example';\n\n// ---------- Formatos ----------\nconst $$ = v => '$' + Number(v).toLocaleString('es-AR');\nconst DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];\nconst fecha = s => {\n  const [y, m, d] = String(s).split('-').map(Number);\n  const dt = new Date(Date.UTC(y, m - 1, d));\n  return `${DIAS[dt.getUTCDay()]} ${d}/${m}`;\n};\n\n// ---------- Ítems de cada rama ----------\nconst cot = items.find(i => ['cotizacion', 'alternativas', 'derivar'].includes(i.tipo));\nconst pol = items.find(i => i.tipo === 'politicas');\n\n// ---------- Cotización ----------\nlet cotizacion = null;\nif (cot) {\n  if (cot.valida === false) {\n    cotizacion = { estado: 'no_valida', motivo: cot.motivo };\n  } else if (cot.hay_lugar && cot.cotizacion) {\n    const c = cot.cotizacion;\n    cotizacion = {\n      estado: 'hay_lugar',\n      cabana: c.nombre,\n      capacidad: c.capacidad,\n      entrada: fecha(c.entrada),\n      salida: fecha(c.salida),\n      noches: c.noches,\n      total: $$(c.total),\n      sena: $$(c.sena),\n      incluye_recargo_finde: c.recargo_finde > 0 ? $$(c.recargo_finde) : null,\n      incluye_mascota: c.cargo_mascota > 0 ? $$(c.cargo_mascota) : null,\n    };\n  } else if ((cot.alternativas || []).length > 0) {\n    cotizacion = {\n      estado: 'alternativas',\n      motivo: cot.motivo_sin_lugar,\n      opciones: cot.alternativas.map(a => ({\n        cabana: a.nombre,\n        entrada: fecha(a.entrada),\n        salida: fecha(a.salida),\n        noches: a.noches,\n        total: $$(a.total),\n      })),\n    };\n  } else {\n    cotizacion = { estado: 'sin_opciones', motivo: cot.motivo_sin_lugar };\n  }\n}\n\n// ---------- Derivación ----------\nconst motivos = [];\nif (intenciones.includes('reclamo')) motivos.push('reclamo');\nif (intenciones.includes('otro')) motivos.push('consulta fuera de lo previsto');\nif (cotizacion && ['no_valida', 'sin_opciones'].includes(cotizacion.estado)) motivos.push(cotizacion.motivo);\nconst derivar = motivos.length > 0;\n\n// ---------- Próximo paso (lo decide la regla, no el modelo) ----------\nlet proximo_paso;\nif (derivar) {\n  proximo_paso = `Avisar que le pasamos la consulta al dueño y que, si quiere hablar directamente con él, le escriba a ${MAIL_DUENO} (dirección de prueba para el TP).`;\n} else if (cotizacion?.estado === 'hay_lugar') {\n  proximo_paso = 'Ofrecer la pre-reserva: si responde \"reservar\", la cabaña queda bloqueada 24 h hasta que el dueño la confirme.';\n} else if (cotizacion?.estado === 'alternativas') {\n  proximo_paso = 'Pedirle que elija una de las opciones para pre-reservarla.';\n} else {\n  proximo_paso = 'Ofrecer cotizar: pedir fechas de entrada y salida y cantidad de personas.';\n}\n\nreturn [{\n  json: {\n    chat_id: base.chat_id,\n    texto: base.texto,\n    intenciones,\n    ramas: items.map(i => i.tipo),\n    cotizacion,\n    politicas_texto: pol ? pol.politicas_texto : null,\n    derivar,\n    motivo_derivacion: derivar ? motivos.join('; ') : null,\n    contexto_para_dueno: derivar ? (base.aclaracion || base.texto) : null,\n    pre_reserva_pedida: intenciones.includes('pre_reserva'),\n    proximo_paso,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        112
+      ],
+      "id": "e2ffa9be-1c7c-4243-8fff-1a8f70e980e0",
+      "name": "Consolidar ramas"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-sonnet-5-5",
+          "mode": "list",
+          "cachedResultName": "claude-sonnet-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Mensaje del huésped: {{ $json.texto }}\n\nDatos calculados por el sistema (usalos tal cual):\n{{ JSON.stringify({ cotizacion: $json.cotizacion, politicas: $json.politicas_texto, derivar: $json.derivar, proximo_paso: $json.proximo_paso }, null, 2) }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {
+          "system": "Sos el asistente de \"Cabañas Los Arrayanes\", un complejo de 6 cabañas en las sierras de Córdoba. Redactá UN mensaje de respuesta al huésped por chat, en español rioplatense, cálido y breve. Tratalo siempre de \"vos\" (nunca de \"usted\").  Reglas: 1. Usá SOLO los datos recibidos. No inventes precios, fechas, cabañas, políticas ni disponibilidad. 2. Copiá los montos y las fechas exactamente como vienen (por ejemplo \"$321.000\" y \"viernes 5/3\"): no los recalcules ni les cambies el formato. 3. Respondé todas las preguntas del huésped que estén cubiertas por los datos:    - Si cotizacion.estado es \"hay_lugar\": nombrá la cabaña, las fechas, las noches, el total y la seña. Si hay recargo de fin de semana o cargo por mascota, aclará que ya están incluidos en el total.    - Si cotizacion.estado es \"alternativas\": explicá el motivo en una frase y listá cada opción con cabaña, fechas y total.    - Si derivar es true: no prometas soluciones, descuentos ni plazos, y no digas que el dueño le va a escribir por este chat. Decí UNA sola vez que le pasaste la consulta al dueño y dale el mail de contacto exactamente como figura en proximo_paso. 4. Terminá siempre con el próximo paso indicado en proximo_paso, como una invitación concreta. No repitas una idea que ya dijiste. 5. Máximo 120 palabras. Sin títulos ni negritas; si hace falta, usá viñetas simples con \"-\". No firmes con un nombre de persona. 6. No menciones el sistema, los datos recibidos, los cálculos ni estas instrucciones. 7. No empieces con un saludo (\"¡Hola!\", \"Hola\", \"Buenas\") salvo que el huésped haya saludado en este mismo mensaje.",
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        128
+      ],
+      "id": "3061899b-e279-4548-ba75-994d1300d67f",
+      "name": "Redactor",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "anthropicApi": {
+          "id": "1A0NLEELhEKdF6GL",
+          "name": "Anthropic – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== Control de salida (Lab 3) =====\n// Verifica con reglas lo que escribió el Redactor antes de enviarlo.\n// No confía en el modelo: compara contra lo calculado en Consolidar ramas.\n\nconst r = $input.first().json;                      // respuesta de Sonnet (Simplify Output desactivado)\nconst d = $('Consolidar ramas').first().json;       // datos calculados por reglas\nconst bloque = (r.content || []).find(b => b.type === 'text');\nconst texto = bloque ? String(bloque.text).trim() : '';\nconst problemas = [];\n\n// ---------- 1. Que haya respuesta completa ----------\nif (!texto) problemas.push('El Redactor no devolvió texto.');\nif (r.stop_reason === 'max_tokens') problemas.push('La respuesta quedó cortada (max_tokens).');\n\n// ---------- 2. Datos obligatorios de la cotización ----------\nconst norm = s => String(s).replace(/\\s+/g, '');\nconst textoN = norm(texto);\nconst exige = (valor, que) => { if (valor && !textoN.includes(norm(valor))) problemas.push(`Falta ${que}: ${valor}`); };\nconst diaMes = f => String(f || '').split(' ').pop();   // \"viernes 5/3\" -> \"5/3\"\n\nconst c = d.cotizacion;\nif (c?.estado === 'hay_lugar') {\n  exige(c.cabana, 'la cabaña');\n  exige(diaMes(c.entrada), 'la fecha de entrada');\n  exige(diaMes(c.salida), 'la fecha de salida');\n  exige(c.total, 'el total');\n  exige(c.sena, 'la seña');\n} else if (c?.estado === 'alternativas') {\n  for (const o of c.opciones) {\n    exige(o.cabana, 'la cabaña de una alternativa');\n    exige(o.total, 'el total de una alternativa');\n  }\n}\n\n// ---------- 3. Ningún monto inventado ----------\n// Todo \"$\" del texto tiene que existir en los datos (cotización o políticas).\nconst montos = s => (String(s).match(/\\$\\s?\\d{1,3}(\\.\\d{3})*/g) || []).map(norm);\nconst permitidos = new Set(montos(JSON.stringify(d)));\nfor (const m of montos(texto)) {\n  if (!permitidos.has(m)) problemas.push(`Monto que no está en los datos: ${m}`);\n}\n\n// ---------- 4. Próximo paso presente ----------\nlet pasoOk;\nif (d.derivar) pasoOk = /due[ñn]o/i.test(texto);\nelse if (c?.estado === 'hay_lugar') pasoOk = /reserv/i.test(texto);\nelse if (c?.estado === 'alternativas') pasoOk = /eleg|opci|reserv/i.test(texto);\nelse pasoOk = /fecha/i.test(texto) && /persona/i.test(texto);\nif (!pasoOk) problemas.push('Falta el próximo paso.');\n\n// ---------- 5. Forma ----------\nconst palabras = texto.split(/\\s+/).filter(Boolean).length;\nif (palabras > 150) problemas.push(`Demasiado largo: ${palabras} palabras.`);\nif (/\\b(sistema|datos recibidos|instrucciones)\\b/i.test(texto)) problemas.push('Menciona el funcionamiento interno.');\n\n// ---------- Resultado y costo ----------\nconst tin = r.usage?.input_tokens || 0;\nconst tout = r.usage?.output_tokens || 0;\nconst control_ok = problemas.length === 0;\n\nreturn [{\n  json: {\n    chat_id: d.chat_id,\n    respuesta: texto,\n    control_ok,\n    problemas,\n    accion: control_ok ? 'enviar' : 'reintentar_o_derivar',\n    derivar: d.derivar,\n    palabras,\n    tokens_in_redactor: tin,\n    tokens_out_redactor: tout,\n    costo_redactor_usd: Number((tin * 2 / 1e6 + tout * 10 / 1e6).toFixed(6)),  // Sonnet 5.5: US$ 2 / 10 por millón\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        128
+      ],
+      "id": "737616b0-384b-4253-aaa7-3ac0e5f62b10",
+      "name": "Control de salida"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message",
+          "callback_query"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -1120,
+        -768
+      ],
+      "id": "da228ec1-8b82-4580-bc0d-68611a00dcae",
+      "name": "Telegram Trigger",
+      "webhookId": "b017d66e-f35e-444a-a602-b0917484b658",
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Mensaje de prueba').first().json.chat_id }}",
+        "text": "={{ String($json.respuesta || $json.mensaje || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1408,
+        384
+      ],
+      "id": "8242ca80-392d-4fb8-9dd1-4567166c0f9c",
+      "name": "Enviar respuesta",
+      "webhookId": "47e66960-0cf6-4dbf-bf32-11c0e6e9d033",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1271401503,
+          "mode": "list",
+          "cachedResultName": "Conversaciones",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1271401503"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ $json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -800,
+        -288
+      ],
+      "id": "dbb8bec5-0171-4045-b71b-e26753f24728",
+      "name": "Leer estado",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1271401503,
+          "mode": "list",
+          "cachedResultName": "Conversaciones",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1271401503"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chat_id }}",
+            "entrada": "={{ $json.entrada || '' }}",
+            "salida": "={{ $json.salida || '' }}",
+            "personas": "={{ $json.personas || '' }}",
+            "mascota": "={{ $json.mascota }}",
+            "aclaraciones_pedidas": "={{ $json.aclaraciones_pedidas }}",
+            "ultima_intencion": "={{ $json.ultima_intencion }}",
+            "actualizado": "={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}",
+            "meses_pedidos": "={{ $json.meses_pedidos || '' }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "aclaraciones_pedidas",
+              "displayName": "aclaraciones_pedidas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ultima_intencion",
+              "displayName": "ultima_intencion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cotizacion_enviada",
+              "displayName": "cotizacion_enviada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "actualizado",
+              "displayName": "actualizado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "meses_pedidos",
+              "displayName": "meses_pedidos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -464,
+        32
+      ],
+      "id": "395bf443-66fb-43fe-bc2a-134096fb2440",
+      "name": "Guardar estado",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0d6fa144-baa7-4597-8553-07422a3bc7bc",
+              "leftValue": "={{ $json.pre_reserva_pedida === true && $json.cotizacion?.estado === 'hay_lugar' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1600,
+        112
+      ],
+      "id": "ecf3aed8-b8a0-4f64-8062-67fe27d4b13c",
+      "name": "¿Pre-reserva con lugar?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Arma la pre-reserva con los datos crudos del Cotizador\n// (la pre-reserva ya pasó por una nueva verificación de disponibilidad).\nconst c = $input.first().json;                 // salida de Consolidar ramas\nconst cot = $('Cotizador').first().json;\nconst msg = $('Mensaje de prueba').first().json;\nconst k = cot.cotizacion;\nif (!k) throw new Error('No hay cotización con lugar para registrar la pre-reserva');\n\nconst sello = $now.toFormat('yyyyMMdd-HHmmss');\nconst venceDT = $now.plus({ hours: 24 });\n// Mismo formato que compara el Cotizador (yyyy-MM-dd HH:mm)\nconst vence = venceDT.toFormat('yyyy-MM-dd HH:mm');\nconst vence_texto = venceDT.setLocale('es').toFormat(\"cccc d/M 'a las' HH:mm\");\n\nconst prereserva = {\n  prereserva_id: 'PR-' + sello,\n  bloqueo_id: 'BL-' + sello,\n  chat_id: String(c.chat_id),\n  nombre: msg.nombre || '',\n  cabana_id: k.cabana_id,\n  cabana: k.nombre,\n  entrada: k.entrada,\n  salida: k.salida,\n  personas: cot.consulta.personas,\n  mascota: cot.consulta.mascota,\n  total: k.total,\n  sena: k.sena,\n  estado: 'PENDIENTE',\n  creada: $now.toFormat('yyyy-MM-dd HH:mm'),\n  vence,\n  vence_texto,\n};\n\nreturn [{\n  json: {\n    ...c,\n    prereserva,\n    proximo_paso: `Confirmar que la pre-reserva quedó registrada: la cabaña ${k.nombre} queda bloqueada hasta el ${vence_texto} y el dueño la confirma por este chat. Con su aprobación se paga la seña.`,\n  },\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        -272
+      ],
+      "id": "7f4b1e11-a8ab-4cdb-b101-dc1d7303b30c",
+      "name": "Armar pre-reserva"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 271978480,
+          "mode": "list",
+          "cachedResultName": "Calendario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "bloqueo_id": "={{ $('Armar pre-reserva').first().json.prereserva.bloqueo_id }}",
+            "cabana_id": "={{ $('Armar pre-reserva').first().json.prereserva.cabana_id }}",
+            "entrada": "={{ $('Armar pre-reserva').first().json.prereserva.entrada }}",
+            "salida": "={{ $('Armar pre-reserva').first().json.prereserva.salida }}",
+            "estado": "PENDIENTE",
+            "origen": "={{ 'telegram:' + $('Armar pre-reserva').first().json.prereserva.chat_id }}",
+            "vence": "={{ $('Armar pre-reserva').first().json.prereserva.vence }}",
+            "nota": "={{ $('Armar pre-reserva').first().json.prereserva.prereserva_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "origen",
+              "displayName": "origen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1808,
+        -32
+      ],
+      "id": "152787e2-92cd-45e5-8dcf-e2a60d075945",
+      "name": "Bloquear calendario",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retoma el ítem completo (cotización + pre-reserva) para el Redactor:\n// los nodos de Sheets devuelven solo la fila escrita.\nreturn $('Armar pre-reserva').all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        -32
+      ],
+      "id": "6f5331f4-5891-4b85-9f9b-f1214c30341e",
+      "name": "Retomar datos"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prereserva_id": "={{ $json.prereserva.prereserva_id }}",
+            "chat_id": "={{ $json.prereserva.chat_id }}",
+            "nombre": "={{ $json.prereserva.nombre }}",
+            "cabana_id": "={{ $json.prereserva.cabana_id }}",
+            "entrada": "={{ $json.prereserva.entrada }}",
+            "salida": "={{ $json.prereserva.salida }}",
+            "personas": "={{ $json.prereserva.personas }}",
+            "mascota": "={{ $json.prereserva.mascota }}",
+            "total": "={{ $json.prereserva.total }}",
+            "estado": "={{ $json.prereserva.estado }}",
+            "creada": "={{ $json.prereserva.creada }}",
+            "vence": "={{ $json.prereserva.vence }}",
+            "bloqueo_id": "={{ $json.prereserva.bloqueo_id }}",
+            "nota": "Pedida por Telegram"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "prereserva_id",
+              "displayName": "prereserva_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decision_dueno",
+              "displayName": "decision_dueno",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1936,
+        -272
+      ],
+      "id": "76deeb3c-3804-4d22-b346-40199435bffc",
+      "name": "Guardar pre-reserva",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "db48eb1c-60a4-4590-85b6-35b0d10c1b5a",
+              "leftValue": "={{ $('Armar pre-reserva').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1600,
+        384
+      ],
+      "id": "28637d83-7e7e-44a7-bcbf-f374578cda19",
+      "name": "¿Esperar aprobación?"
+    },
+    {
+      "parameters": {
+        "chatId": "294973184",
+        "text": "={{ (() => { const p = $('Armar pre-reserva').first().json.prereserva; const f = s => s.split('-').reverse().slice(0, 2).join('/'); const t = `Nueva pre-reserva ${p.prereserva_id}\\nHuésped: ${p.nombre} (chat ${p.chat_id})\\nCabaña: ${p.cabana} (${p.cabana_id})\\nDel ${f(p.entrada)} al ${f(p.salida)}, ${p.personas} personas${p.mascota ? ' con mascota' : ''}\\nTotal: $${p.total.toLocaleString('es-AR')} - Seña: $${p.sena.toLocaleString('es-AR')}\\nBloqueada hasta el ${p.vence_texto}\\n¿La aprobás?`; return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); })() }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ Rechazar",
+                    "additionalFields": {
+                      "callback_data": "=rechazar:{{ $('Armar pre-reserva').first().json.prereserva.prereserva_id }}"
+                    }
+                  },
+                  {
+                    "text": "✅ Aprobar",
+                    "additionalFields": {
+                      "callback_data": "=aprobar:{{ $('Armar pre-reserva').first().json.prereserva.prereserva_id }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        368
+      ],
+      "id": "3b5e0917-1dd3-4c39-b64a-80feb98b2535",
+      "name": "Pedir aprobacion",
+      "webhookId": "1fe24510-b63d-4943-aa1e-9d60010e7764",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Decision del dueno: decide qué hacer con el clic del dueño.\n// Botones del pedido de aprobación: aprobar / rechazar (pre-reserva PENDIENTE).\n// Botones del comprobante: sena_ok / sena_no (pre-reserva SENA_PENDIENTE).\n// Datos: Leer clic (acción, id, mensaje del dueño) + Buscar pre-reserva (fila de PreReservas).\n// Siempre devuelve vence, sena y decision_dueno (valor nuevo o el de la fila),\n// porque un Update de Sheets con un campo vacío borra el dato.\nconst c = $('Leer clic').first().json;\nconst r = $input.first().json || {};\nconst ahora = $now.toFormat('yyyy-MM-dd HH:mm');\nconst ahoraCorto = $now.toFormat('dd/MM HH:mm');\n\n// Plazo para pagar la seña, desde la aprobación\nconst HORAS_SENA = 48;\n\n// Cuenta FICTICIA del complejo para la seña (solo para el TP)\nconst CUENTA_SENA = {\n  titular: 'Cabañas Los Arrayanes',\n  banco: 'Banco Ficticio del TP',\n  tipo: 'Cuenta corriente en pesos',\n  cbu: '0000000100000000123456',\n  alias: 'ARRAYANES.SENA.PRUEBA',\n  cuit: '30-00000000-0',\n  leyenda: 'Cuenta de prueba para el TP: no realizar transferencias reales.'\n};\n\nconst CABANAS = { C1: 'Arrayán', C2: 'Coihue', C3: 'Molle', C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala' };\nconst ESTADO_TXT = {\n  PENDIENTE: 'pendiente de aprobación',\n  SENA_PENDIENTE: 'aprobada y esperando la seña',\n  CONFIRMADA: 'confirmada',\n  RECHAZADA: 'rechazada',\n  VENCIDA: 'vencida'\n};\nconst f = s => String(s || '').split('-').reverse().slice(0, 2).join('/');\nconst $$ = v => '$' + Number(v).toLocaleString('es-AR');\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n// Vencimiento: la fila guarda \"yyyy-MM-dd HH:mm\"; se aceptan otras variantes\nfunction parseFecha(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const s = String(v).trim().replace(/^'/, '');\n  for (const fmt of ['yyyy-MM-dd HH:mm', 'yyyy-MM-dd H:mm', 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd H:mm:ss',\n                     'd/M/yyyy H:mm', 'd/M/yyyy H:mm:ss']) {\n    const dt = DateTime.fromFormat(s, fmt, { zone: $now.zone });\n    if (dt.isValid) return dt;\n  }\n  const iso = DateTime.fromISO(s, { zone: $now.zone });\n  return iso.isValid ? iso : null;\n}\n\nconst encontrada = !!r.prereserva_id && String(r.prereserva_id) === c.prereserva_id;\nconst estadoActual = String(r.estado || '').toUpperCase();\nconst venceDt = parseFecha(r.vence);\nconst vencida = !!venceDt && venceDt <= $now;\nconst venceCortoFila = venceDt ? venceDt.toFormat('dd/MM HH:mm') : '';\n\nconst esBotonSena = ['sena_ok', 'sena_no'].includes(c.accion);\nconst estadoEsperado = esBotonSena ? 'SENA_PENDIENTE' : 'PENDIENTE';\n\nconst nombre = r.nombre || 'Hola';\nconst cabana = CABANAS[r.cabana_id] || r.cabana_id || '';\nconst total = Number(String(r.total ?? '').replace(/[^\\d]/g, '')) || 0;\nconst sena = Math.round(total * 0.3);\nconst fechas = `del ${f(r.entrada)} al ${f(r.salida)}`;\nconst concepto = `Seña ${c.prereserva_id}`;\n\n// Valores por defecto: los de la fila (para no borrar datos en el Update)\nlet vence = r.vence ?? '';\nlet sena_txt = r.sena ?? '';\nlet decision_dueno = r.decision_dueno ?? '';\n\nlet decision = null, estado_prereserva = null, estado_calendario = null, mensaje_huesped = null;\nlet actualizar = false, editar = true, aviso_clic, nota;\n\nif (!c.es_dueno) {\n  editar = false;\n  aviso_clic = 'Solo el dueño puede usar estos botones.';\n} else if (!c.valido) {\n  editar = false;\n  aviso_clic = 'Este botón no es válido.';\n} else if (!encontrada) {\n  aviso_clic = 'No encontré esa pre-reserva en la planilla.';\n  nota = '⚠️ No se encontró en la planilla.';\n} else if (estadoActual !== estadoEsperado) {\n  const txt = ESTADO_TXT[estadoActual] || estadoActual.toLowerCase();\n  aviso_clic = `Esta pre-reserva ya está ${txt}. No se cambió nada.`;\n  nota = `ℹ️ Ya está ${txt}. No se cambió nada.`;\n} else if (vencida && !esBotonSena) {\n  // Aprobar o rechazar fuera de plazo\n  decision = 'vencida';\n  estado_prereserva = 'VENCIDA';\n  estado_calendario = 'LIBERADA';\n  decision_dueno = `vencida ${ahora}`;\n  actualizar = true;\n  mensaje_huesped = `${nombre}, el dueño no llegó a confirmar a tiempo tu pre-reserva de la cabaña ${cabana} ${fechas}, así que venció y liberamos las fechas. Si todavía te interesa, contame y vuelvo a revisar la disponibilidad.`;\n  aviso_clic = 'La pre-reserva ya había vencido: se liberaron las fechas.';\n  nota = '⌛ Vencida: no se respondió a tiempo. Se liberaron las fechas y se avisó al huésped.';\n} else if (vencida && esBotonSena) {\n  // Seña fuera de plazo\n  decision = 'vencida';\n  estado_prereserva = 'VENCIDA';\n  estado_calendario = 'LIBERADA';\n  decision_dueno = `${r.decision_dueno || ''} · seña vencida ${ahora}`.replace(/^ · /, '');\n  actualizar = true;\n  mensaje_huesped = `${nombre}, venció el plazo para la seña de tu pre-reserva de la cabaña ${cabana} ${fechas}, así que liberamos las fechas. Si todavía te interesa, contame y vuelvo a revisar la disponibilidad.`;\n  aviso_clic = 'El plazo de la seña ya había vencido: se liberaron las fechas.';\n  nota = '⌛ Seña vencida: se liberaron las fechas y se avisó al huésped.';\n} else if (c.accion === 'aprobar') {\n  const venceNuevo = $now.plus({ hours: HORAS_SENA });\n  const venceCorto = venceNuevo.toFormat('dd/MM HH:mm');\n  decision = 'aprobada';\n  estado_prereserva = 'SENA_PENDIENTE';\n  estado_calendario = 'PENDIENTE';\n  vence = venceNuevo.toFormat('yyyy-MM-dd HH:mm');\n  decision_dueno = `aprobada ${ahora}`;\n  actualizar = true;\n  mensaje_huesped =\n    `¡Buenas noticias, ${nombre}! El dueño aprobó tu pre-reserva de la cabaña ${cabana} ${fechas}.\\n\\n` +\n    `Para confirmarla, transferí la seña de ${$$(sena)} (30 % de ${$$(total)}) antes del ${venceCorto} h a esta cuenta:\\n\\n` +\n    `🏦 Titular: ${CUENTA_SENA.titular}\\n` +\n    `Banco: ${CUENTA_SENA.banco} – ${CUENTA_SENA.tipo}\\n` +\n    `CBU: ${CUENTA_SENA.cbu}\\n` +\n    `Alias: ${CUENTA_SENA.alias}\\n` +\n    `CUIT: ${CUENTA_SENA.cuit}\\n` +\n    `Concepto: ${concepto}\\n\\n` +\n    `Después mandá por este chat el comprobante de la transferencia en PDF, JPG o PNG. ` +\n    `Si la seña no llega en ${HORAS_SENA} h, las fechas se liberan.\\n\\n` +\n    `(${CUENTA_SENA.leyenda})`;\n  aviso_clic = '✅ Aprobada. Se le pidió la seña al huésped.';\n  nota = `✅ Aprobada el ${ahoraCorto}. Esperando la seña de ${$$(sena)} hasta el ${venceCorto} h.`;\n} else if (c.accion === 'rechazar') {\n  decision = 'rechazada';\n  estado_prereserva = 'RECHAZADA';\n  estado_calendario = 'LIBERADA';\n  decision_dueno = `rechazada ${ahora}`;\n  actualizar = true;\n  mensaje_huesped = `${nombre}, el dueño no pudo confirmar la pre-reserva de la cabaña ${cabana} ${fechas}, así que la liberamos. Si querés, te busco otras fechas u otra cabaña: contame cuándo te gustaría venir.`;\n  aviso_clic = '❌ Rechazada. Se liberaron las fechas y se avisó al huésped.';\n  nota = `❌ Rechazada el ${ahoraCorto}. Se liberaron las fechas y se avisó al huésped.`;\n} else if (c.accion === 'sena_ok') {\n  decision = 'sena_recibida';\n  estado_prereserva = 'CONFIRMADA';\n  estado_calendario = 'CONFIRMADA';\n  sena_txt = `recibida ${ahora}`;\n  actualizar = true;\n  mensaje_huesped = `¡Listo, ${nombre}! Recibimos la seña de ${$$(sena)}. Tu reserva de la cabaña ${cabana} ${fechas} quedó CONFIRMADA. ¡Te esperamos!`;\n  aviso_clic = '✅ Seña recibida. Reserva confirmada.';\n  nota = `✅ Seña recibida el ${ahoraCorto}. Reserva CONFIRMADA y se avisó al huésped.`;\n} else {\n  // sena_no: la pre-reserva sigue esperando la seña hasta el mismo plazo\n  decision = 'sena_rechazada';\n  estado_prereserva = 'SENA_PENDIENTE';\n  estado_calendario = 'PENDIENTE';\n  sena_txt = `rechazada ${ahora}`;\n  actualizar = true;\n  mensaje_huesped =\n    `${nombre}, el dueño revisó el comprobante que mandaste y no pudo validar la seña de la pre-reserva ${c.prereserva_id}. ` +\n    `Revisá que la transferencia sea de ${$$(sena)}, a la cuenta del complejo (alias ${CUENTA_SENA.alias}) y con el concepto «${concepto}». ` +\n    `Después mandá por este chat el comprobante de la transferencia en PDF, JPG o PNG antes del ${venceCortoFila} h.`;\n  aviso_clic = '❌ No corresponde. Se le pidió al huésped que revise la transferencia.';\n  nota = `❌ Comprobante no válido (${ahoraCorto}). Sigue esperando la seña hasta el ${venceCortoFila} h.`;\n}\n\nconst texto_dueno = editar ? esc(c.texto_original) + '\\n\\n' + esc(nota) : null;\n\nreturn [{\n  json: {\n    decision,\n    prereserva_id: c.prereserva_id,\n    bloqueo_id: r.bloqueo_id || null,\n    chat_id: r.chat_id ? String(r.chat_id) : null,\n    estado_prereserva,\n    estado_calendario,\n    decision_dueno,\n    vence,\n    sena: sena_txt,\n    mensaje_huesped,\n    actualizar,\n    editar,\n    texto_dueno,\n    aviso_clic,\n    callback_id: c.callback_id,\n    chat_dueno: c.chat_dueno,\n    message_id: c.message_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -64,
+        -784
+      ],
+      "id": "535ddee6-da8d-4105-b046-6dc459629bb3",
+      "name": "Decision del dueno"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prereserva_id": "={{ $json.prereserva_id }}",
+            "estado": "={{ $json.estado_prereserva }}",
+            "decision_dueno": "={{ $json.decision_dueno }}",
+            "sena": "={{ $json.sena }}",
+            "vence": "={{ $json.vence }}"
+          },
+          "matchingColumns": [
+            "prereserva_id"
+          ],
+          "schema": [
+            {
+              "id": "prereserva_id",
+              "displayName": "prereserva_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "decision_dueno",
+              "displayName": "decision_dueno",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "recordatorio",
+              "displayName": "recordatorio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "comprobante",
+              "displayName": "comprobante",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "sena",
+              "displayName": "sena",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        432,
+        -800
+      ],
+      "id": "51d95361-0837-4cae-bb12-f5638fa0e786",
+      "name": "Actualizar pre-reserva",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 271978480,
+          "mode": "list",
+          "cachedResultName": "Calendario",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "bloqueo_id": "={{ $('Decision del dueno').first().json.bloqueo_id }}",
+            "estado": "={{ $('Decision del dueno').first().json.estado_calendario }}",
+            "vence": "={{ $('Decision del dueno').first().json.vence }}"
+          },
+          "matchingColumns": [
+            "bloqueo_id"
+          ],
+          "schema": [
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "origen",
+              "displayName": "origen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        -800
+      ],
+      "id": "c9550814-164f-4eb5-9f40-9869456fc0d9",
+      "name": "Actualizar calendario",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Decision del dueno').first().json.chat_id }}",
+        "text": "={{ String($('Decision del dueno').first().json.mensaje_huesped || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        -800
+      ],
+      "id": "458cd9c7-b32a-4b78-9641-46a7161ce119",
+      "name": "Avisar al huesped",
+      "webhookId": "54405408-5b3d-4d27-af9b-fb9f066d8870",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "cea5154a-f790-44c5-b3f6-223ca6d75578",
+              "leftValue": "={{ ($('Pedir aclaracion').isExecuted && $('Pedir aclaracion').first().json.tipo === 'derivar') || ($('Consolidar ramas').isExecuted && $('Consolidar ramas').first().json.derivar === true) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1616,
+        560
+      ],
+      "id": "508d84a3-4c30-48bf-968e-005f5a0c9d5e",
+      "name": "¿Derivar al dueño?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepara el aviso al dueño cuando una consulta se deriva a una persona.\n// Orígenes: Consolidar ramas (reclamo, otro, no válida, sin opciones)\n// o Pedir aclaracion (segundo pedido de aclaración sin datos completos).\n// Deja listo el encabezado del aviso y el prompt para el resumen con Sonnet.\n\n// Canal de contacto que se le da al huésped al derivar (dato de prueba para el TP)\nconst MAIL_DUENO = 'reservas@cabanaslosarrayanes.example';\n\nconst m  = $('Mensaje de prueba').first().json;\nconst v  = $('Validar clasificacion').first().json;\nconst cr = $('Consolidar ramas').isExecuted ? $('Consolidar ramas').first().json : null;\n\n// El texto del huésped llega con JSON.stringify: se recupera el texto limpio.\nlet texto = m.texto;\ntry { texto = JSON.parse(m.texto); } catch (e) {}\n\nconst motivo = (cr && cr.derivar === true)\n  ? (cr.motivo_derivacion || 'Derivación a una persona')\n  : 'Segundo pedido de aclaración sin datos completos';\n\n// Respuesta que ya recibió el huésped (salida de Enviar respuesta).\nconst enviado = ($('Enviar respuesta').first().json.result || {}).text || '';\n\n// Datos conocidos de la conversación (mensaje actual + estado guardado).\nconst datos = {\n  entrada: v.entrada || null,\n  salida: v.salida || null,\n  personas: v.personas || null,\n  mascota: v.mascota ?? null,\n  intenciones: v.intenciones || [],\n  ultima_intencion: v.ultima_intencion || null\n};\n\nconst prompt_resumen = [\n  `Motivo de la derivación: ${motivo}`,\n  `Mensaje del huésped: ${texto}`,\n  `Datos conocidos de la conversación (JSON): ${JSON.stringify(datos)}`,\n  `Respuesta que ya recibió el huésped: ${enviado}`\n].join('\\n');\n\n// Escape para Parse Mode HTML de Telegram.\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst encabezado = [\n  '⚠️ Consulta derivada',\n  `Huésped: ${m.nombre} (chat ${m.chat_id})`,\n  `Motivo: ${motivo}`,\n  `Mensaje: «${texto}»`\n].map(esc).join('\\n');\n\nreturn [{\n  json: {\n    chat_dueno: '294973184',\n    chat_id: m.chat_id,\n    motivo,\n    encabezado,\n    pie: esc(`Al huésped se le pasó el mail de contacto ${MAIL_DUENO} para que te escriba directamente.`),\n    prompt_resumen\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        544
+      ],
+      "id": "6a559f3e-2a1d-4244-a01a-45472cda1643",
+      "name": "Armar aviso al dueno"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Armar aviso al dueno').first().json.chat_dueno }}",
+        "text": "={{ $('Armar aviso al dueno').first().json.encabezado }}\nResumen: {{ String((($json.content || []).find(c => c.type === 'text') || {}).text || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}\n{{ $('Armar aviso al dueno').first().json.pie }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2368,
+        544
+      ],
+      "id": "7cb2fa9d-a4a6-4006-9ec8-354a38460c55",
+      "name": "Avisar al dueno",
+      "webhookId": "b657d2ab-46a4-467f-a155-ce4bfd1bc8d2",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "claude-sonnet-5-5",
+          "mode": "list",
+          "cachedResultName": "claude-sonnet-5-5"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "={{ $json.prompt_resumen }}"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {
+          "system": "Sos el asistente interno de Cabañas Los Arrayanes. Escribís un resumen breve para el dueño sobre una consulta que se derivó a una persona.  Reglas: 1. Entre 2 y 3 oraciones, en español rioplatense y con tono profesional. Sin saludo ni firma. 2. Decí qué pide el huésped, qué datos se conocen y qué falta confirmar antes de responderle. 3. Usá solo la información recibida. No inventes datos, montos ni compromisos. 4. Los \"datos conocidos\" pueden venir de mensajes anteriores de la misma conversación. No afirmes que el pedido actual se refiere a esas fechas o personas: si son relevantes, mencionalos como \"en la conversación figuran…\" y aclará que hay que confirmarlo. 5. No repitas el texto completo del mensaje del huésped ni de la respuesta que ya recibió. 6. Texto plano, sin viñetas, sin markdown y sin emojis.",
+          "maxTokens": 2000
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        2032,
+        544
+      ],
+      "id": "91b7a585-edf3-4566-9fdb-1474ee5f1818",
+      "name": "Resumen para el dueno",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "anthropicApi": {
+          "id": "1A0NLEELhEKdF6GL",
+          "name": "Anthropic – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) Calcula si el estado del chat está VIGENTE (12 h desde el último mensaje).\n// 2) Detecta SALUDOS y mensajes de CORTESÍA o cierre (español rioplatense) para\n//    responder sin modelo y sin derivar al dueño.\n//  SALUDO: solo palabras de saludo (\"Hola\", \"Buenas tardes\", \"Hola, ¿cómo están?\").\n//          También el comando /start de Telegram (botón INICIAR de un chat nuevo).\n//  CORTESÍA: agradecimiento, despedida, aprobación o afirmación, sin números ni \"?\".\n//    Si la última intención (vigente) incluyó una COTIZACIÓN, hace falta agradecimiento o\n//    despedida y no puede haber afirmaciones (\"dale, gracias\" puede ser \"sí, reservá\").\nconst m = $('Mensaje de prueba').first().json;\nconst estHoja = $input.first().json || {};\n\n// ---------- Vigencia del estado ----------\nconst HORAS_VIGENCIA = 12;\nfunction parseFecha(v) {\n  if (v === null || v === undefined || v === '') return null;\n  if (typeof v === 'number') {             // número de serie de Sheets (días desde 30/12/1899)\n    const utc = DateTime.fromMillis(Math.round((v - 25569) * 86400000), { zone: 'UTC' });\n    return utc.setZone($now.zone, { keepLocalTime: true });\n  }\n  const s = String(v).trim();\n  const formatos = ['yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd H:mm:ss', 'yyyy-MM-dd HH:mm', 'yyyy-MM-dd H:mm',\n                    'yyyy-MM-dd', 'd/M/yyyy H:mm:ss', 'd/M/yyyy H:mm', 'd/M/yyyy',\n                    'd/M/yy H:mm:ss', 'd/M/yy H:mm'];\n  for (const f of formatos) {\n    const dt = DateTime.fromFormat(s, f, { zone: $now.zone });\n    if (dt.isValid) return dt;\n  }\n  const iso = DateTime.fromISO(s, { zone: $now.zone });\n  return iso.isValid ? iso : null;\n}\nconst actDt = parseFecha(estHoja.actualizado);\nconst actualizado_ilegible = !!estHoja.actualizado && !actDt;\nconst estado_vigente = actDt ? $now.diff(actDt, 'hours').hours <= HORAS_VIGENCIA : true;\nconst estado = estado_vigente ? estHoja : {};\n\n// ---------- Texto ----------\nlet t = m.texto;\ntry { t = JSON.parse(m.texto); } catch (e) {}\nconst original = String(t || '');\n// Comando /start de Telegram (con o sin @bot y con o sin parámetro de deep link)\nconst esStart = /^\\/start(@\\w+)?(\\s|$)/i.test(original.trim());\nconst sinTildes = original.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\nlet s = sinTildes.replace(/(.)\\1{2,}/g, '$1');      // \"holaaa\" -> \"hola\", \"graciaaas\" -> \"gracias\"\nconst tieneNumero = /[0-9]/.test(s);\nconst tienePregunta = /[?¿]/.test(s);\ns = ' ' + s.replace(/[^a-z\\s]/g, ' ').replace(/\\s+/g, ' ').trim() + ' ';\n\n// ---------- Listas ----------\nconst FRASES_CIERRE = [\n  'muchas gracias', 'muchisimas gracias', 'mil gracias', 'millones de gracias', 'gracias totales',\n  'te agradezco', 'les agradezco', 'se agradece', 'muy agradecido', 'muy agradecida',\n  'nos vemos', 'nos hablamos', 'hasta luego', 'hasta pronto', 'hasta manana',\n  'hasta la proxima', 'hasta entonces', 'un abrazo', 'abrazo grande', 'un beso', 'beso grande',\n  'buen finde', 'buen fin de semana', 'que tengas', 'que tengan', 'que andes bien',\n  'que esten bien', 'que estes bien', 'feliz dia', 'felices fiestas', 'feliz navidad'\n];\nconst DESPEDIDA = ['chau', 'chao', 'chaucito', 'adios', 'saludos', 'saludo', 'abrazo', 'abrazos',\n  'abrazote', 'beso', 'besos', 'besito', 'besitos', 'cuidate', 'cuidense', 'hablamos'];\nconst GRACIAS = ['gracias', 'gracia', 'grasias', 'grax', 'graciass', 'agradezco', 'agradecido',\n  'agradecida', 'agradecidos', 'agradecemos'];\nconst APROBACION = ['genial', 'geniales', 'perfecto', 'perfecta', 'perfectisimo', 'joya', 'joyita',\n  'barbaro', 'barbara', 'buenisimo', 'buenisima', 'excelente', 'espectacular', 'impecable',\n  'fenomenal', 'fenomeno', 'macanudo', 'macanuda', 'copado', 'copada', 'lujo', 'diez', 'genio',\n  'genia', 'capo', 'capa', 'capos', 'crack', 'cracks', 'groso', 'grosa', 'grosos', 'idolo', 'idola',\n  'maestro', 'maestra', 'amable', 'amables', 'divino', 'divina', 'hermoso', 'atentos', 'atento',\n  'atenta', 'clarisimo', 'entendido', 'recibido', 'anotado', 'tomo', 'nota', 'mil'];\nconst AFIRMACION = ['ok', 'oka', 'okey', 'okay', 'oki', 'okis', 'dale', 'si', 'claro', 'listo',\n  'bueno', 'buena', 'vamos', 'va', 'una', 'perfecto', 'perfecta', 'genial', 'joya', 'barbaro',\n  'buenisimo', 'excelente'];\nconst RELLENO = ['no', 'muchas', 'muchisimas', 'millones', 'mas', 'muy', 're', 'super', 'mega',\n  'demasiado', 'todo', 'toda', 'todos', 'bien', 'igualmente', 'igual', 'y', 'e', 'de', 'del', 'un',\n  'el', 'la', 'lo', 'los', 'las', 'que', 'por', 'a', 'te', 'les', 'le', 'vos', 'ustedes', 'sos',\n  'son', 'tal', 'cual', 'che', 'amigo', 'amiga', 'nada', 'para', 'mi', 'nosotros', 'tambien',\n  'buenas', 'buen', 'dia', 'dias', 'tardes', 'noches', 'hola', 'jaja', 'jajaja', 'jeje', 'jejeje',\n  'ja', 'je'];\nconst SALUDO_CLAVE = ['hola', 'holis', 'holi', 'buenas', 'buenos', 'buen', 'hey', 'hi', 'hello',\n  'tal', 'andan', 'andas', 'anda', 'estas', 'estan', 'esta', 'va'];\nconst SALUDO_OTRAS = ['dia', 'dias', 'tardes', 'noches', 'que', 'como', 'todo', 'bien', 'gente',\n  'chicos', 'chicas', 'amigos', 'amigas', 'senor', 'senora', 'senores', 'che', 'les', 'te', 'muy',\n  're', 'por', 'ahi', 'ustedes', 'vos', 'y', 'tanto', 'tiempo'];\n\n// ---------- Análisis ----------\nlet frasesCierre = 0;\nfor (const f of FRASES_CIERRE) {\n  const patron = ' ' + f + ' ';\n  while (s.includes(patron)) { s = s.replace(patron, ' '); frasesCierre++; }\n}\nconst palabras = s.split(' ').filter(Boolean);\nconst esRisa = p => /^(ja|je|ji)+j?$/.test(p);\n\nconst hayGracias = frasesCierre > 0 || palabras.some(p => GRACIAS.includes(p));\nconst hayDespedida = palabras.some(p => DESPEDIDA.includes(p))\n  || /\\b(chau|nos vemos|hasta|abrazo|beso|que tengas|que andes|buen finde)\\b/.test(sinTildes);\nconst hayAfirmacion = palabras.some(p => AFIRMACION.includes(p));\nconst hayAprobacion = palabras.some(p => APROBACION.includes(p));\nconst hayNo = palabras.includes('no');\n\nconst es_saludo = esStart || (!tieneNumero && !hayGracias && !hayDespedida\n  && palabras.length > 0 && palabras.length <= 8\n  && palabras.some(p => SALUDO_CLAVE.includes(p))\n  && palabras.every(p => SALUDO_CLAVE.includes(p) || SALUDO_OTRAS.includes(p) || esRisa(p)));\n\nconst intencionesPrevias = String(estado.ultima_intencion || '').split(',').map(x => x.trim());\nconst vieneDeCotizacion = intencionesPrevias.includes('cotizacion');\nconst permitida = p => GRACIAS.includes(p) || DESPEDIDA.includes(p) || APROBACION.includes(p)\n  || AFIRMACION.includes(p) || RELLENO.includes(p) || esRisa(p);\nconst base = !tieneNumero && !tienePregunta && palabras.length > 0 && palabras.length <= 12\n  && palabras.every(permitida);\nconst es_cierre = !es_saludo && base && (\n  vieneDeCotizacion\n    ? (hayGracias || hayDespedida) && !hayAfirmacion\n    : (hayGracias || hayDespedida || hayAfirmacion || hayAprobacion)\n);\n\n// ---------- Respuesta ----------\nconst nombre = (m.nombre && m.nombre !== 'Prueba') ? `, ${m.nombre}` : '';\nlet mensaje, tipo_cortesia = null;\nif (es_saludo) {\n  tipo_cortesia = esStart ? 'inicio' : 'saludo';\n  mensaje = `¡Hola${nombre}! Te damos la bienvenida a Cabañas Los Arrayanes, en las sierras de Córdoba. 🌿\\n\\n`\n    + 'Contame qué fechas tenés en mente y cuántas personas serían, y te paso la disponibilidad y el precio total al instante. '\n    + 'También podés consultarme por mascotas, horarios o formas de pago.';\n} else if (es_cierre) {\n  tipo_cortesia = 'cierre';\n  if (hayNo) mensaje = '¡Gracias a vos por consultar! Si más adelante querés ver otras fechas, escribinos por acá. 😊';\n  else if (hayDespedida) mensaje = '¡Gracias a vos! Que andes muy bien. Cualquier consulta, escribinos por acá. 😊';\n  else if (hayGracias) mensaje = '¡De nada! Cualquier otra consulta, escribinos por acá. 😊';\n  else mensaje = '¡Perfecto! Cualquier otra consulta, escribinos por acá. 😊';\n}\nconst es_cortesia = es_saludo || es_cierre;\n\nreturn $input.all().map(i => ({\n  json: { ...i.json, estado_vigente, actualizado_ilegible, es_cortesia, tipo_cortesia, mensaje }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        -32
+      ],
+      "id": "f1eae5ad-801c-41ff-9cbd-e6f93bf333f7",
+      "name": "Detectar cortesia"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "70060155-4101-4981-9701-f18e186f35f9",
+              "leftValue": "={{ $json.es_cortesia }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -960,
+        32
+      ],
+      "id": "731dfd28-e53e-471c-aa28-76ef81becd06",
+      "name": "¿Es cortesía?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Mensaje de prueba').first().json.chat_id }}",
+        "text": "={{ String($json.respuesta || $json.mensaje || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -816,
+        -96
+      ],
+      "id": "3fc2484a-3d30-4145-aee9-b63bdaa56047",
+      "name": "Responder cortesia",
+      "webhookId": "29ac43b8-3e50-42c4-9ace-fc24581a3088",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "def6f06a-da45-41db-8064-bf6f5443f352",
+              "leftValue": "={{ !!$json.callback_query }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -944,
+        -768
+      ],
+      "id": "e238402a-8c86-46a2-91ef-cb1b0a0e3d74",
+      "name": "¿Es clic de botón?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Leer clic: interpreta el botón que tocó el dueño en Telegram\n// Acciones: aprobar / rechazar (pre-reserva) y sena_ok / sena_no (comprobante de la seña)\nconst DUENO = '294973184';\nconst ACCIONES = ['aprobar', 'rechazar', 'sena_ok', 'sena_no'];\n\nconst cq = $input.first().json.callback_query || {};\nconst msg = cq.message || {};\nconst data = String(cq.data || '');\n\n// Formato del callback: accion:PR-yyyyMMdd-HHmmss\nconst sep = data.indexOf(':');\nconst accion = sep > 0 ? data.slice(0, sep).trim() : '';\nconst prereserva_id = sep > 0 ? data.slice(sep + 1).trim() : '';\n\nconst from_id = String(cq.from?.id ?? '');\nconst es_dueno = from_id === DUENO;\nconst valido = es_dueno && ACCIONES.includes(accion) && prereserva_id.startsWith('PR-');\n\nreturn [{\n  json: {\n    callback_id: cq.id || '',\n    accion,\n    prereserva_id,\n    from_id,\n    es_dueno,\n    valido,\n    chat_dueno: String(msg.chat?.id ?? DUENO),\n    message_id: msg.message_id ?? '',\n    texto_original: msg.text || msg.caption || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -784
+      ],
+      "id": "81e8cf86-4bc0-4a5c-a1a1-41191f02dd4d",
+      "name": "Leer clic"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "prereserva_id",
+              "lookupValue": "={{ $json.prereserva_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -336,
+        -784
+      ],
+      "id": "84baf10e-6c03-40d9-8e9c-a93b599d12ca",
+      "name": "Buscar pre-reserva",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1dc337d9-18b1-49d0-a3b9-38678a477e73",
+              "leftValue": "={{ $json.actualizar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        160,
+        -784
+      ],
+      "id": "9dcbb2dd-e0dc-4f36-b47e-df10feac3f99",
+      "name": "¿Actualizar?"
+    },
+    {
+      "parameters": {
+        "resource": "callback",
+        "queryId": "={{ $json.callback_id }}",
+        "additionalFields": {
+          "text": "={{ $json.aviso_clic }}"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        112,
+        -624
+      ],
+      "id": "49fc3010-95fe-4fab-b3a7-1147dbda4c70",
+      "name": "Responder clic",
+      "webhookId": "5b2aaa4c-81dd-402f-8e3a-881d5e04c6eb",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "1311aa10-5fba-4269-aa36-663d2dc03a5e",
+              "leftValue": "={{ $('Decision del dueno').first().json.editar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        304,
+        -624
+      ],
+      "id": "be4c4bdd-e673-41af-a5f1-81bfe2559778",
+      "name": "¿Editar mensaje?"
+    },
+    {
+      "parameters": {
+        "operation": "editMessageText",
+        "chatId": "={{ $('Decision del dueno').first().json.chat_dueno }}",
+        "messageId": "={{ $('Decision del dueno').first().json.message_id }}",
+        "text": "={{ $('Decision del dueno').first().json.texto_dueno }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        -640
+      ],
+      "id": "083e5398-0601-467a-a332-86e6f9fb9d9c",
+      "name": "Editar pedido al dueno",
+      "webhookId": "417d2e4d-02d7-4ebe-99c4-af9abb307034",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "198398de-ce7f-4a76-b122-65deb6f62de4",
+              "leftValue": "={{ !!$json.message?.sticker || (($json.message?.text ?? '').trim() !== '' && ($json.message?.text ?? '').replace(/[\\p{Extended_Pictographic}\\u{1F3FB}-\\u{1F3FF}\\u{1F1E6}-\\u{1F1FF}\\uFE0F\\u200D\\u20E3\\s]/gu, '') === '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -1216,
+        -512
+      ],
+      "id": "66889da1-e9ed-4f99-ba71-33e29c765a9f",
+      "name": "¿Es solo emoji?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d2250eb2-bec0-4708-9cb0-93286a32aea2",
+              "leftValue": "={{ !!($json.message?.document || $json.message?.photo || $json.message?.audio || $json.message?.voice || $json.message?.video || $json.message?.video_note || $json.message?.animation) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -736,
+        -720
+      ],
+      "id": "05c16657-a01f-46da-b895-1d7731cbbfad",
+      "name": "¿Es archivo o imagen?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Leer comprobante: lee el archivo o la imagen que mandó el huésped por Telegram.\n// Solo vale el comprobante de la transferencia en PDF, JPG o PNG:\n//  - documento (enviado \"como archivo\") con mime PDF, JPG o PNG\n//    (si el mime viene vacío o genérico, se mira la extensión del nombre);\n//  - imagen enviada sin \"como archivo\": Telegram la entrega comprimida en JPG.\n// Audio, nota de voz, video, video circular, GIF y cualquier otro formato: no válido.\nconst MIME_VALIDOS = ['application/pdf', 'image/jpeg', 'image/png'];\nconst EXT_VALIDAS = ['.pdf', '.jpg', '.jpeg', '.png'];\nconst MIME_GENERICOS = ['', 'application/octet-stream'];\n\nconst m = $input.first().json.message || {};\nconst chat_id = String(m.chat?.id ?? '');\nconst nombre = m.from?.first_name || m.chat?.first_name || '';\n\nlet tipo_envio = 'otro';\nlet file_id = '';\nlet mime_type = '';\nlet nombre_archivo = '';\nlet formato_valido = false;\n\nif (m.document) {\n  tipo_envio = 'document';\n  file_id = m.document.file_id || '';\n  mime_type = String(m.document.mime_type || '').toLowerCase();\n  nombre_archivo = m.document.file_name || '';\n  const ext = ((nombre_archivo.match(/\\.[^.]+$/) || [''])[0]).toLowerCase();\n  formato_valido = MIME_VALIDOS.includes(mime_type) ||\n                   (MIME_GENERICOS.includes(mime_type) && EXT_VALIDAS.includes(ext));\n} else if (Array.isArray(m.photo) && m.photo.length) {\n  // Imagen comprimida por Telegram (siempre JPG): se toma la de mayor tamaño\n  tipo_envio = 'imagen_comprimida';\n  const mayor = m.photo.reduce((a, b) =>\n    ((b.width || 0) * (b.height || 0) > (a.width || 0) * (a.height || 0) ? b : a));\n  file_id = mayor.file_id || '';\n  mime_type = 'image/jpeg';\n  nombre_archivo = '';\n  formato_valido = !!file_id;\n} else {\n  // Audio, nota de voz, video, video circular o GIF: no se acepta\n  const otro = m.audio || m.voice || m.video || m.video_note || m.animation || {};\n  file_id = otro.file_id || '';\n  mime_type = String(otro.mime_type || '').toLowerCase();\n  nombre_archivo = otro.file_name || '';\n  formato_valido = false;\n}\n\nreturn [{\n  json: {\n    chat_id,\n    nombre,\n    tipo_envio,\n    file_id,\n    mime_type,\n    nombre_archivo,\n    formato_valido,\n    leyenda: m.caption || '',\n    message_id: m.message_id ?? '',\n    recibido: $now.toFormat('yyyy-MM-dd HH:mm')\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -512,
+        -640
+      ],
+      "id": "a8afc5db-56e6-43e2-8baa-77828c301c0d",
+      "name": "Leer comprobante"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ $json.chat_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        48,
+        -480
+      ],
+      "id": "b0cc66da-bd7e-4139-8993-e67814167e61",
+      "name": "Buscar sena pendiente",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Preparar comprobante: decide qué hacer con el archivo o la imagen del huésped.\n// Datos: Leer comprobante (qué mandó) + Buscar sena pendiente (pre-reservas de ese chat).\n// accion:\n//   reenviar          -> hay una seña pendiente y el comprobante está en PDF, JPG o PNG\n//   formato_no_valido -> hay una seña pendiente, pero el formato no sirve\n//   sin_pendiente     -> el chat no tiene ninguna seña pendiente vigente\nconst DUENO = '294973184';\nconst CABANAS = { C1: 'Arrayán', C2: 'Coihue', C3: 'Molle', C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala' };\nconst f = s => String(s || '').split('-').reverse().slice(0, 2).join('/');\nconst $$ = v => '$' + Number(v).toLocaleString('es-AR');\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nfunction parseFecha(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const s = String(v).trim().replace(/^'/, '');\n  for (const fmt of ['yyyy-MM-dd HH:mm', 'yyyy-MM-dd H:mm', 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd H:mm:ss',\n                     'd/M/yyyy H:mm', 'd/M/yyyy H:mm:ss']) {\n    const dt = DateTime.fromFormat(s, fmt, { zone: $now.zone });\n    if (dt.isValid) return dt;\n  }\n  const iso = DateTime.fromISO(s, { zone: $now.zone });\n  return iso.isValid ? iso : null;\n}\n\nconst k = $('Leer comprobante').first().json;\nconst filas = $input.all().map(i => i.json).filter(r => r && r.prereserva_id);\n\n// Seña pendiente vigente de este chat (la más reciente)\nconst pendientes = filas\n  .filter(r => String(r.chat_id) === k.chat_id)\n  .filter(r => String(r.estado || '').toUpperCase() === 'SENA_PENDIENTE')\n  .filter(r => { const v = parseFecha(r.vence); return !v || v > $now; })\n  .sort((a, b) => String(b.creada || '').localeCompare(String(a.creada || '')));\nconst p = pendientes[0] || null;\n\nconst nombre = (p && p.nombre) || k.nombre || '';\nconst saludo = nombre ? `${nombre}, ` : '';\n\nlet accion, texto_huesped = '', texto_dueno = '', texto_confirmacion = '';\nlet prereserva_id = '', callback_ok = '', callback_no = '';\n\nif (!p) {\n  accion = 'sin_pendiente';\n  texto_huesped = `${saludo}recibí tu archivo, pero en este chat no hay ninguna seña pendiente de pago. ` +\n    `Si querés consultar disponibilidad o precios, escribime tu consulta en un mensaje de texto.`;\n} else {\n  prereserva_id = String(p.prereserva_id);\n  const venceDt = parseFecha(p.vence);\n  const plazo = venceDt ? venceDt.toFormat('dd/MM HH:mm') : '';\n  if (!k.formato_valido) {\n    accion = 'formato_no_valido';\n    texto_huesped = `${saludo}el comprobante de la transferencia tiene que estar en PDF, JPG o PNG. ` +\n      `Mandalo de nuevo por este chat en alguno de esos formatos` + (plazo ? ` antes del ${plazo} h.` : '.');\n  } else {\n    accion = 'reenviar';\n    const cabana = CABANAS[p.cabana_id] || p.cabana_id || '';\n    const total = Number(String(p.total ?? '').replace(/[^\\d]/g, '')) || 0;\n    const sena = Math.round(total * 0.3);\n    callback_ok = `sena_ok:${prereserva_id}`;\n    callback_no = `sena_no:${prereserva_id}`;\n    texto_dueno =\n      `🧾 <b>Comprobante de seña</b>\\n` +\n      `Pre-reserva: ${esc(prereserva_id)}\\n` +\n      `Huésped: ${esc(nombre)}\\n` +\n      `Cabaña: ${esc(cabana)}, del ${esc(f(p.entrada))} al ${esc(f(p.salida))}\\n` +\n      `Seña esperada: ${esc($$(sena))} (30 % de ${esc($$(total))})\\n` +\n      (plazo ? `Plazo: hasta el ${esc(plazo)} h\\n` : '') +\n      `\\nControlá monto, cuenta de destino y concepto «Seña ${esc(prereserva_id)}» antes de confirmar.`;\n    texto_confirmacion =\n      `¿La seña de la pre-reserva ${esc(prereserva_id)} (${esc(nombre)}, ${esc(cabana)}) entró a la cuenta del complejo?`;\n    texto_huesped = `¡Gracias${nombre ? ', ' + nombre : ''}! Recibí el comprobante de la seña de la pre-reserva ${prereserva_id}. ` +\n      `El dueño lo va a revisar y te aviso por acá cuando la reserva quede confirmada.`;\n  }\n}\n\nreturn [{\n  json: {\n    accion,\n    reenviar: accion === 'reenviar',\n    tipo_envio: k.tipo_envio,\n    file_id: k.file_id,\n    chat_id: k.chat_id,\n    chat_dueno: DUENO,\n    prereserva_id,\n    comprobante: k.recibido,\n    callback_ok,\n    callback_no,\n    texto_dueno,\n    texto_confirmacion,\n    texto_huesped\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        -288
+      ],
+      "id": "a6eba912-4228-4ee9-bf8a-c7c07a15fd0c",
+      "name": "Preparar comprobante"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3aba5279-91f1-4e62-ab01-4f205b31e2c5",
+              "leftValue": "={{ $json.reenviar }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -512,
+        -96
+      ],
+      "id": "bc2bc381-309e-47bf-aa57-54898b0a007d",
+      "name": "¿Reenviar al dueño?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ String($json.texto_huesped || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        -80
+      ],
+      "id": "4fcfa6b6-26ae-4a4a-9b0e-44a589d1c950",
+      "name": "Responder sin sena",
+      "webhookId": "9882f517-7868-4a4b-aee2-0769100a09d6",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4047f427-1c14-4eb6-af2a-aa8feb590a9a",
+              "leftValue": "={{ $json.tipo_envio }}",
+              "rightValue": "document",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -272,
+        -272
+      ],
+      "id": "5dd97e11-eb58-4b16-9dfe-dff61b22ff06",
+      "name": "¿Es documento?"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $json.chat_dueno }}",
+        "file": "={{ $json.file_id }}",
+        "additionalFields": {
+          "caption": "={{ $json.texto_dueno }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        -288
+      ],
+      "id": "d08e15c8-3d1e-41e9-aecf-15492285f419",
+      "name": "Reenviar comprobante",
+      "webhookId": "712c681a-f1ff-48fe-b618-aab6d9d2df28",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "={{ $json.chat_dueno }}",
+        "file": "={{ $json.file_id }}",
+        "additionalFields": {
+          "caption": "={{ $json.texto_dueno }}",
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -32,
+        -144
+      ],
+      "id": "02ff9e45-7b40-463d-9f53-1e4782c872c6",
+      "name": "Reenviar comprobante imagen",
+      "webhookId": "d0039337-6606-4955-b010-e93ad4459f8b",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Preparar comprobante').first().json.chat_dueno }}",
+        "text": "={{ $('Preparar comprobante').first().json.texto_confirmacion }}",
+        "replyMarkup": "inlineKeyboard",
+        "inlineKeyboard": {
+          "rows": [
+            {
+              "row": {
+                "buttons": [
+                  {
+                    "text": "❌ No corresponde",
+                    "additionalFields": {
+                      "callback_data": "={{ $('Preparar comprobante').first().json.callback_no }}"
+                    }
+                  },
+                  {
+                    "text": "✅ Seña recibida",
+                    "additionalFields": {
+                      "callback_data": "={{ $('Preparar comprobante').first().json.callback_ok }}"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        176,
+        -288
+      ],
+      "id": "d42d24bb-3060-43c0-b2f8-c7d099e42e98",
+      "name": "Pedir confirmacion de sena",
+      "webhookId": "f602c6e5-58bc-40a0-aa2e-4fd2b6a7d9be",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "prereserva_id": "={{ $('Preparar comprobante').first().json.prereserva_id }}",
+            "comprobante": "={{ $('Preparar comprobante').first().json.comprobante }}"
+          },
+          "matchingColumns": [
+            "prereserva_id"
+          ],
+          "schema": [
+            {
+              "id": "prereserva_id",
+              "displayName": "prereserva_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "cabana_id",
+              "displayName": "cabana_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "entrada",
+              "displayName": "entrada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "salida",
+              "displayName": "salida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "personas",
+              "displayName": "personas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "mascota",
+              "displayName": "mascota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total",
+              "displayName": "total",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "creada",
+              "displayName": "creada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "vence",
+              "displayName": "vence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "bloqueo_id",
+              "displayName": "bloqueo_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "decision_dueno",
+              "displayName": "decision_dueno",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "nota",
+              "displayName": "nota",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "recordatorio",
+              "displayName": "recordatorio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "comprobante",
+              "displayName": "comprobante",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sena",
+              "displayName": "sena",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        -464
+      ],
+      "id": "4e0e17f2-33b9-41f8-a25c-0b4d9257bf73",
+      "name": "Guardar comprobante",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Preparar comprobante').first().json.chat_id }}",
+        "text": "={{ String($('Preparar comprobante').first().json.texto_huesped || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        -464
+      ],
+      "id": "fdbd97fb-f718-4859-9f08-d325519dff3d",
+      "name": "Acusar comprobante",
+      "webhookId": "1676b71e-e5cf-4362-9fef-4897bf2dc308",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f597c603-9e18-4775-af60-fbb24ae9ac53",
+              "leftValue": "={{ /(transferi\\b|ya (te |les )?pag|pague\\b|abone\\b|deposite\\b|hice (la|una) transferencia|hice el pago|ya esta pag|(envie|mande) (la|el) (sena|plata|pago|dinero|transferencia)|comprobante|operacion|https?:\\/\\/|www\\.)/.test(($json.message?.text ?? '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -1024,
+        -496
+      ],
+      "id": "d63cad04-d99b-46ae-8dc3-14cfd102ad21",
+      "name": "¿Dice que pagó?"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1788296349,
+          "mode": "list",
+          "cachedResultName": "PreReservas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "chat_id",
+              "lookupValue": "={{ String($json.message.chat.id) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -832,
+        -512
+      ],
+      "id": "7f9d9edb-5e61-455d-aa1f-f218b8a44542",
+      "name": "Buscar sena del chat",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Revisar sena del chat: el huésped escribió que pagó (o mandó un link o un número de operación)\n// sin adjuntar el comprobante.\n//  - Si el chat tiene una seña pendiente vigente -> pedir_comprobante = true y texto fijo.\n//  - Si no -> se devuelve el mensaje original del Telegram Trigger, para que siga\n//    por Mensaje de prueba como cualquier otro texto.\nconst t = $('Telegram Trigger').first().json;\nconst m = t.message || {};\nconst chat_id = String(m.chat?.id ?? '');\n\nfunction parseFecha(v) {\n  if (v === null || v === undefined || v === '') return null;\n  const s = String(v).trim().replace(/^'/, '');\n  for (const fmt of ['yyyy-MM-dd HH:mm', 'yyyy-MM-dd H:mm', 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd H:mm:ss',\n                     'd/M/yyyy H:mm', 'd/M/yyyy H:mm:ss']) {\n    const dt = DateTime.fromFormat(s, fmt, { zone: $now.zone });\n    if (dt.isValid) return dt;\n  }\n  const iso = DateTime.fromISO(s, { zone: $now.zone });\n  return iso.isValid ? iso : null;\n}\n\nconst p = $input.all().map(i => i.json)\n  .filter(r => r && r.prereserva_id && String(r.chat_id) === chat_id)\n  .filter(r => String(r.estado || '').toUpperCase() === 'SENA_PENDIENTE')\n  .filter(r => { const v = parseFecha(r.vence); return !v || v > $now; })\n  .sort((a, b) => String(b.creada || '').localeCompare(String(a.creada || '')))[0];\n\nif (!p) {\n  // Sin seña pendiente: sigue el camino normal con el mensaje original\n  return [{ json: { ...t, pedir_comprobante: false } }];\n}\n\nconst venceDt = parseFecha(p.vence);\nconst plazo = venceDt ? ` antes del ${venceDt.toFormat('dd/MM HH:mm')} h` : '';\nconst nombre = p.nombre || m.from?.first_name || '';\n\nconst texto_huesped =\n  `${nombre ? nombre + ', ' : ''}para confirmar la seña de la pre-reserva ${p.prereserva_id} ` +\n  `necesito el comprobante de la transferencia en PDF, JPG o PNG. ` +\n  `Un mensaje de texto, un número de operación o un link no alcanzan. ` +\n  `Mandá el comprobante por este chat${plazo}.`;\n\nreturn [{\n  json: {\n    pedir_comprobante: true,\n    chat_id,\n    prereserva_id: String(p.prereserva_id),\n    texto_huesped\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        -512
+      ],
+      "id": "b10c5773-9289-4c8a-b201-ef3d74ee89a4",
+      "name": "Revisar sena del chat"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ce1c318d-866a-4267-808c-3dc63699a9bd",
+              "leftValue": "={{ $json.pedir_comprobante }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -480,
+        -512
+      ],
+      "id": "90b9709a-3a61-47b9-80fc-5c0a0cad26cb",
+      "name": "¿Pedir comprobante?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ String($json.texto_huesped || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -272,
+        -480
+      ],
+      "id": "358d2594-2fde-4829-ae6c-372b45bb65cd",
+      "name": "Pedir comprobante",
+      "webhookId": "c55f31c3-3186-4a12-a78e-f6dcf2bd83b9",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Mensaje de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje de prueba": {
+      "main": [
+        [
+          {
+            "node": "Leer estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Politicas": {
+      "main": [
+        [
+          {
+            "node": "Filtro FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtro FAQ": {
+      "main": [
+        [
+          {
+            "node": "¿Es FAQ simple?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es FAQ simple?": {
+      "main": [
+        [
+          {
+            "node": "Respuesta FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clasificador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasificador": {
+      "main": [
+        [
+          {
+            "node": "Validar clasificacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar clasificacion": {
+      "main": [
+        [
+          {
+            "node": "Guardar estado",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Datos completos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Datos completos?": {
+      "main": [
+        [
+          {
+            "node": "Resultado clasificado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pedir aclaracion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Cabanas": {
+      "main": [
+        [
+          {
+            "node": "Leer Calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Calendario": {
+      "main": [
+        [
+          {
+            "node": "Leer Tarifario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Tarifario": {
+      "main": [
+        [
+          {
+            "node": "Cotizador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cotizador": {
+      "main": [
+        [
+          {
+            "node": "¿Hay lugar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay lugar?": {
+      "main": [
+        [
+          {
+            "node": "Resultado cotizacion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resultado alternativas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado clasificado": {
+      "main": [
+        [
+          {
+            "node": "Ruteo por intencion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ruteo por intencion": {
+      "main": [
+        [
+          {
+            "node": "Leer Cabanas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agente FAQ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 2
+          }
+        ],
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 3
+          }
+        ],
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Resultado cotizacion": {
+      "main": [
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado alternativas": {
+      "main": [
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente FAQ": {
+      "main": [
+        [
+          {
+            "node": "Resultado politicas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Haiku FAQ": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente FAQ",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_politicas": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente FAQ",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria por chat": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente FAQ",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resultado politicas": {
+      "main": [
+        [
+          {
+            "node": "Unir ramas",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Unir ramas": {
+      "main": [
+        [
+          {
+            "node": "Consolidar ramas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar ramas": {
+      "main": [
+        [
+          {
+            "node": "¿Pre-reserva con lugar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redactor": {
+      "main": [
+        [
+          {
+            "node": "Control de salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "¿Es clic de botón?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Control de salida": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respuesta FAQ": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir aclaracion": {
+      "main": [
+        [
+          {
+            "node": "Enviar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer estado": {
+      "main": [
+        [
+          {
+            "node": "Detectar cortesia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar estado": {
+      "main": [
+        []
+      ]
+    },
+    "¿Pre-reserva con lugar?": {
+      "main": [
+        [
+          {
+            "node": "Armar pre-reserva",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Redactor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar pre-reserva": {
+      "main": [
+        [
+          {
+            "node": "Guardar pre-reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bloquear calendario": {
+      "main": [
+        [
+          {
+            "node": "Retomar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retomar datos": {
+      "main": [
+        [
+          {
+            "node": "Redactor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar pre-reserva": {
+      "main": [
+        [
+          {
+            "node": "Bloquear calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar respuesta": {
+      "main": [
+        [
+          {
+            "node": "¿Esperar aprobación?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Derivar al dueño?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Esperar aprobación?": {
+      "main": [
+        [
+          {
+            "node": "Pedir aprobacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir aprobacion": {
+      "main": [
+        []
+      ]
+    },
+    "Decision del dueno": {
+      "main": [
+        [
+          {
+            "node": "¿Actualizar?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Responder clic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar pre-reserva": {
+      "main": [
+        [
+          {
+            "node": "Actualizar calendario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar calendario": {
+      "main": [
+        [
+          {
+            "node": "Avisar al huesped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Derivar al dueño?": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso al dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso al dueno": {
+      "main": [
+        [
+          {
+            "node": "Resumen para el dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen para el dueno": {
+      "main": [
+        [
+          {
+            "node": "Avisar al dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar cortesia": {
+      "main": [
+        [
+          {
+            "node": "¿Es cortesía?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es cortesía?": {
+      "main": [
+        [
+          {
+            "node": "Responder cortesia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer Politicas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es clic de botón?": {
+      "main": [
+        [
+          {
+            "node": "Leer clic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Es archivo o imagen?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer clic": {
+      "main": [
+        [
+          {
+            "node": "Buscar pre-reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar pre-reserva": {
+      "main": [
+        [
+          {
+            "node": "Decision del dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Actualizar?": {
+      "main": [
+        [
+          {
+            "node": "Actualizar pre-reserva",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder clic": {
+      "main": [
+        [
+          {
+            "node": "¿Editar mensaje?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Editar mensaje?": {
+      "main": [
+        [
+          {
+            "node": "Editar pedido al dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es solo emoji?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "¿Dice que pagó?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es archivo o imagen?": {
+      "main": [
+        [
+          {
+            "node": "Leer comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Es solo emoji?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer comprobante": {
+      "main": [
+        [
+          {
+            "node": "Buscar sena pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar sena pendiente": {
+      "main": [
+        [
+          {
+            "node": "Preparar comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar comprobante": {
+      "main": [
+        [
+          {
+            "node": "¿Reenviar al dueño?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reenviar al dueño?": {
+      "main": [
+        [
+          {
+            "node": "¿Es documento?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder sin sena",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es documento?": {
+      "main": [
+        [
+          {
+            "node": "Reenviar comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reenviar comprobante imagen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder sin sena": {
+      "main": [
+        []
+      ]
+    },
+    "Reenviar comprobante": {
+      "main": [
+        [
+          {
+            "node": "Pedir confirmacion de sena",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reenviar comprobante imagen": {
+      "main": [
+        [
+          {
+            "node": "Pedir confirmacion de sena",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir confirmacion de sena": {
+      "main": [
+        [
+          {
+            "node": "Guardar comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar comprobante": {
+      "main": [
+        [
+          {
+            "node": "Acusar comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Dice que pagó?": {
+      "main": [
+        [
+          {
+            "node": "Buscar sena del chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar sena del chat": {
+      "main": [
+        [
+          {
+            "node": "Revisar sena del chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar sena del chat": {
+      "main": [
+        [
+          {
+            "node": "¿Pedir comprobante?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Pedir comprobante?": {
+      "main": [
+        [
+          {
+            "node": "Pedir comprobante",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje de prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "p6Qp6qxj7rt0ZwP5",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "4827c529-c758-46b7-9dc6-3b27458ac4e7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2605c2674eb01ec31554e87623ab975751f69a5e3ffbd0c7cf9d6836cb37591a"
+  },
+  "nodeGroups": [],
+  "id": "xp7BX4IDwrExcdYR",
+  "tags": []
+}

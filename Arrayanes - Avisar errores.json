@@ -1,0 +1,94 @@
+{
+  "name": "Arrayanes - Avisar errores",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dd6ec190-02ee-4b98-9ff8-a269b8ab9b3d",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Armar aviso de error (Arrayanes - Avisar errores) — Run Once for All Items\n// Reconoce los nombres de entrega (\"Arrayanes - ...\") y los anteriores (\"Lab4/Lab5 - ...\").\nconst CHAT_DUENO = '294973184';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst MAX_ERROR = 600;\n\nconst datos = $input.first().json || {};\nconst execution = datos.execution || null; // falla durante la ejecución\nconst trigger = datos.trigger || null;     // falla del disparador\nconst workflow = datos.workflow || {};\nconst nombre = String(workflow.name || 'workflow sin nombre');\n\n// Error (mensaje + descripción, recortado)\nconst err = (execution && execution.error) || (trigger && trigger.error) || {};\nlet mensajeError = String(err.message || 'Sin mensaje de error');\nif (err.description && err.description !== err.message) mensajeError += ` — ${err.description}`;\nif (mensajeError.length > MAX_ERROR) mensajeError = mensajeError.slice(0, MAX_ERROR) + '…';\n\nconst nodo = (execution && execution.lastNodeExecuted) || (trigger ? 'disparador (trigger)' : 'desconocido');\nconst hora = $now.setZone(ZONA).toFormat('dd/MM/yyyy HH:mm');\n\n// Consejo según el workflow que falló\nfunction consejo(n) {\n  const t = n.toLowerCase();\n  if (t.includes('telegram') || t.startsWith('lab4')) {\n    return 'Revisá el chat del huésped y la planilla (PreReservas, Calendario y Conversaciones): el huésped pudo quedar sin respuesta, la pre-reserva o el comprobante de la seña a medio guardar.';\n  }\n  if (t.includes('resumen')) {\n    return 'Este flujo corre una vez por día a las 20 h: el resumen de hoy no salió. Podés correrlo a mano con Execute workflow o esperar al de mañana. No afecta a los huéspedes.';\n  }\n  if (t.includes('liberar') || t.includes('vencidas')) {\n    return 'Este flujo corre cada hora (minuto 5): libera pre-reservas y señas vencidas y manda recordatorios. La próxima corrida lo vuelve a intentar; si el error se repite, revisá la planilla y la credencial de Google Sheets.';\n  }\n  if (t.includes('prueba')) {\n    return 'Es el workflow de prueba de los avisos de error: el error es intencional.';\n  }\n  if (t.startsWith('arrayanes') || t.startsWith('lab5')) {\n    return 'Workflow programado: la próxima corrida lo vuelve a intentar. Si el error se repite, revisá la ejecución.';\n  }\n  return 'Revisá la ejecución en n8n.';\n}\n\nconst lineas = [];\nlineas.push('⚠️ Falló un workflow');\nlineas.push('');\nlineas.push(`Workflow: ${nombre}`);\nlineas.push(`Nodo: ${nodo}`);\nlineas.push(`Error: ${mensajeError}`);\nlineas.push(`Hora: ${hora}`);\nif (execution && execution.id) {\n  const reintento = execution.retryOf ? ` (reintento de ${execution.retryOf})` : '';\n  lineas.push(`Ejecución: ${execution.id}${reintento}`);\n}\nif (execution && execution.url) lineas.push(execution.url);\nlineas.push('');\nlineas.push(`💡 ${consejo(nombre)}`);\n\nreturn [{\n  json: {\n    chat_dueno: CHAT_DUENO,\n    texto_error: lineas.join('\\n'),\n    workflow: nombre,\n    nodo\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "cae6b806-8212-444d-a3ab-89390e1b1660",
+      "name": "Armar aviso de error"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_dueno }}",
+        "text": "={{ String($json.texto_error || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "2043ed87-e2a0-4ee3-a1cf-1c9d04a10aa2",
+      "name": "Avisar error al dueno",
+      "webhookId": "ebf46aea-b8e2-4a6d-8daa-f97e7b4b233d",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lKXKpP5nQOakP4p3",
+          "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Armar aviso de error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar aviso de error": {
+      "main": [
+        [
+          {
+            "node": "Avisar error al dueno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "842f53ac-173d-4589-9572-9d433b457f06",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2605c2674eb01ec31554e87623ab975751f69a5e3ffbd0c7cf9d6836cb37591a"
+  },
+  "nodeGroups": [],
+  "id": "p6Qp6qxj7rt0ZwP5",
+  "tags": []
+}
