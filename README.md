@@ -1,2 +1,53 @@
-# cabanas-los-arrayanes-n8n
-Asistente de reservas por Telegram con n8n, Google Sheets y Claude. TP integrador M4, posgrado UCEMA (Grupo 7).
+# Cabañas Los Arrayanes – Asistente de reservas con n8n
+
+Trabajo práctico integrador del Módulo 4 del posgrado en Gestión Estratégica de IA y Automatización Empresarial (UCEMA) – **Grupo 7**.
+
+Asistente por Telegram para un complejo de cabañas (caso ficticio). Responde consultas frecuentes, cotiza estadías con disponibilidad y precio total, registra pre-reservas y le pide aprobación al dueño con botones. Usa **n8n**, **Google Sheets** como base de datos y **Claude (Anthropic)** para clasificar y redactar.
+
+> Todos los datos (cabañas, tarifas, políticas y huéspedes) son ficticios.
+
+## Workflows
+
+| Archivo | Qué hace | Disparador |
+|---|---|---|
+| `Arrayanes - Asistente Telegram.json` | Flujo principal: FAQ por reglas, clasificación con IA, cotización, pre-reserva, aprobación del dueño con botones, datos de la seña y derivación a una persona con resumen. | Mensajes y clics en Telegram |
+| `Arrayanes - Liberar vencidas.json` | Recuerda al dueño las pre-reservas pendientes a las 4 h y libera las fechas de las que vencieron a las 24 h, avisando al huésped y al dueño. | Cada hora |
+| `Arrayanes - Resumen diario.json` | Envía al dueño el resumen del día: consultas, pre-reservas y estado del calendario. | Todos los días a las 20:00 |
+| `Arrayanes - Avisar errores.json` | Error Workflow: si falla cualquiera de los anteriores, avisa al dueño con el workflow, el nodo, el error y un consejo. | Error en otro workflow |
+
+## Arquitectura
+
+```
+Huésped (Telegram)
+      │
+      ▼
+Asistente Telegram ──► Google Sheets (Cabanas, Calendario, Tarifario, Politicas,
+      │                               PreReservas, Conversaciones)
+      ├─► Claude: clasificar el pedido, redactar la respuesta y resumir para el dueño
+      └─► Dueño (Telegram): Aprobar / Rechazar
+
+Liberar vencidas (cada hora) ─┐
+Resumen diario (20:00) ───────┼──► leen y actualizan la misma planilla
+                              │
+Avisar errores ◄── cualquier falla de los tres workflows
+```
+
+## Manejo de fallas
+
+- **Retry On Fail** (3 intentos, 5 s) en todos los nodos que llaman a servicios externos (Telegram, Google Sheets y Claude).
+- **Sin reintento a propósito** en los dos nodos que agregan filas (`Guardar pre-reserva` y `Bloquear calendario`): si Google ya escribió la fila y la respuesta se corta, un reintento la duplicaría. Esas fallas las cubre el Error Workflow.
+- **Error Workflow** asignado a los tres workflows.
+- **Recordatorio a las 4 h y liberación a las 24 h**, para que ninguna fecha quede bloqueada si el dueño no responde.
+
+## Cómo importarlos
+
+1. En n8n: **Workflows → Import from File**, uno por cada JSON.
+2. Crear y asignar las credenciales: **Telegram** (token del bot), **Google Sheets OAuth2** y **Anthropic**. Los JSON no incluyen claves.
+3. En los nodos de Google Sheets, elegir una planilla propia con las mismas hojas y columnas.
+4. Reemplazar el chat ID del dueño por el propio en los nodos que le escriben al dueño.
+5. En **Settings** de cada workflow, asignar `Arrayanes - Avisar errores` como Error Workflow.
+6. Publicar los cuatro. Con el Asistente publicado, las pruebas se hacen escribiéndole al bot (no con *Execute*, porque Telegram admite un solo webhook por bot).
+
+## Demo
+
+Video de la demo (≤ 3 min): _link pendiente_
