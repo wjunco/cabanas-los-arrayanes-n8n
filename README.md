@@ -4,16 +4,38 @@ Trabajo práctico integrador del Módulo 4 del posgrado en Gestión Estratégica
 
 Asistente por Telegram para un complejo de cabañas (caso ficticio). Responde consultas frecuentes, cotiza estadías con disponibilidad y precio total, registra pre-reservas y le pide aprobación al dueño con botones. Usa **n8n**, **Google Sheets** como base de datos y **Claude (Anthropic)** para clasificar y redactar.
 
-> Todos los datos (cabañas, tarifas, políticas y huéspedes) son ficticios.
+> Todos los datos (cabañas, tarifas, políticas, huéspedes y cuenta bancaria) son ficticios.
 
 ## Workflows
 
 | Archivo | Qué hace | Disparador |
 |---|---|---|
-| `Arrayanes - Asistente Telegram.json` | Flujo principal: FAQ por reglas, clasificación con IA, cotización, pre-reserva, aprobación del dueño con botones, datos de la seña y derivación a una persona con resumen. | Mensajes y clics en Telegram |
-| `Arrayanes - Liberar vencidas.json` | Recuerda al dueño las pre-reservas pendientes a las 4 h y libera las fechas de las que vencieron a las 24 h, avisando al huésped y al dueño. | Cada hora |
-| `Arrayanes - Resumen diario.json` | Envía al dueño el resumen del día: consultas, pre-reservas y estado del calendario. | Todos los días a las 20:00 |
+| `Arrayanes - Asistente Telegram.json` | Flujo principal: FAQ por reglas, clasificación con IA, cotización, pre-reserva, aprobación del dueño con botones, seña con comprobante y derivación a una persona con resumen. | Mensajes y clics en Telegram |
+| `Arrayanes - Liberar vencidas.json` | Recuerda al dueño las pre-reservas pendientes a las 4 h y libera las fechas de las que vencieron, avisando al huésped y al dueño. | Cada hora |
+| `Arrayanes - Resumen diario.json` | Envía al dueño el resumen del día: consultas, pre-reservas, señas por cobrar y derivaciones. | Todos los días a las 20:00 |
 | `Arrayanes - Avisar errores.json` | Error Workflow: si falla cualquiera de los anteriores, avisa al dueño con el workflow, el nodo, el error y un consejo. | Error en otro workflow |
+
+## Diagrama del flujo principal
+
+Violeta: IA. Amarillo: reglas. Verde: intervención humana.
+
+![Diagrama del flujo principal](diagrama-flujo-principal.png)
+
+## Cómo se ven los flujos en n8n
+
+GitHub muestra los `.json` como texto. Estas capturas muestran los nodos tal como están en n8n.
+
+### Asistente Telegram (75 nodos)
+![Arrayanes - Asistente Telegram](flujo-asistente-telegram.png)
+
+### Liberar vencidas (12 nodos)
+![Arrayanes - Liberar vencidas](flujo-liberar-vencidas.png)
+
+### Resumen diario (6 nodos)
+![Arrayanes - Resumen diario](flujo-resumen-diario.png)
+
+### Avisar errores (3 nodos)
+![Arrayanes - Avisar errores](flujo-avisar-errores.png)
 
 ## Arquitectura
 
@@ -24,7 +46,7 @@ Huésped (Telegram)
 Asistente Telegram ──► Google Sheets (Cabanas, Calendario, Tarifario, Politicas,
       │                               PreReservas, Conversaciones)
       ├─► Claude: clasificar el pedido, redactar la respuesta y resumir para el dueño
-      └─► Dueño (Telegram): Aprobar / Rechazar
+      └─► Dueño (Telegram): Aprobar / Rechazar, Seña recibida / No corresponde
 
 Liberar vencidas (cada hora) ─┐
 Resumen diario (20:00) ───────┼──► leen y actualizan la misma planilla
