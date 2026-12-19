@@ -24,17 +24,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 1788296349,
           "mode": "list",
           "cachedResultName": "PreReservas",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=1788296349"
         },
         "options": {}
       },
@@ -60,17 +60,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 271978480,
           "mode": "list",
           "cachedResultName": "Calendario",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=271978480"
         },
         "options": {}
       },
@@ -96,17 +96,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 1271401503,
           "mode": "list",
           "cachedResultName": "Conversaciones",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1271401503"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=1271401503"
         },
         "options": {}
       },
@@ -131,12 +131,12 @@
     },
     {
       "parameters": {
-        "jsCode": "// Armar resumen (Lab5 - Resumen diario) — Run Once for All Items\n// Secciones: consultas, pre-reservas nuevas, decisiones del día (incluye la seña),\n// pendientes de respuesta (PENDIENTE), señas pendientes (SENA_PENDIENTE) y entradas de mañana.\nconst CHAT_DUENO = '294973184';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst CABANAS = { C1: 'Arrayán', C2: 'Coihue', C3: 'Molle', C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala' };\nconst DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst MAX_LARGO = 3900; // Telegram admite hasta 4096 caracteres\nconst PORC_SENA = 0.3;\n\nconst ahora = $now.setZone(ZONA);\nconst hoy = ahora.toFormat('yyyy-MM-dd');\nconst manana = ahora.plus({ days: 1 }).toFormat('yyyy-MM-dd');\nconst ahoraTexto = ahora.toFormat('yyyy-MM-dd HH:mm');\nconst fechaManana = ahora.plus({ days: 1 });\n\n// ---------- Utilidades ----------\nfunction filas(nodo) {\n  const vistas = new Set();\n  const salida = [];\n  for (const item of $(nodo).all()) {\n    const j = item.json || {};\n    if (Object.keys(j).length === 0) continue; // ítem vacío de Always Output Data\n    const clave = j.row_number !== undefined ? String(j.row_number) : JSON.stringify(j);\n    if (vistas.has(clave)) continue;\n    vistas.add(clave);\n    salida.push(j);\n  }\n  return salida;\n}\n\n// Devuelve { fecha: 'yyyy-MM-dd', hora: 'HH:mm' } (vacíos si no se puede leer)\nfunction fechaHora(valor) {\n  if (valor === null || valor === undefined || valor === '') return { fecha: '', hora: '' };\n  if (typeof valor === 'number') { // número de serie de Google Sheets\n    const dt = DateTime.fromISO('1899-12-30T00:00:00', { zone: 'UTC' })\n      .plus({ milliseconds: Math.round(valor * 86400000) });\n    return { fecha: dt.toFormat('yyyy-MM-dd'), hora: dt.toFormat('HH:mm') };\n  }\n  const s = String(valor).trim();\n  let fecha = '';\n  let m = s.match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (m) {\n    fecha = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  } else {\n    m = s.match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);\n    if (m) fecha = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  }\n  const h = s.match(/(\\d{1,2}):(\\d{2})/);\n  return { fecha, hora: h ? `${h[1].padStart(2, '0')}:${h[2]}` : '' };\n}\n\nfunction fechaCorta(valor) {\n  const f = fechaHora(valor).fecha;\n  if (!f) return String(valor ?? '');\n  const [a, mes, d] = f.split('-');\n  return `${Number(d)}/${Number(mes)}/${a}`;\n}\n\nfunction plata(n) {\n  const num = Math.round(Number(n) || 0);\n  return '$' + String(num).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n}\n\nfunction cabana(id) {\n  return CABANAS[String(id || '').trim()] || String(id || 'cabaña ?');\n}\n\nfunction conMascota(v) {\n  return v === true || String(v).trim().toUpperCase() === 'TRUE';\n}\n\nfunction describirPR(p) {\n  const mascota = conMascota(p.mascota) ? ' + mascota' : '';\n  return `${p.prereserva_id} · ${p.nombre || 'sin nombre'} · ${cabana(p.cabana_id)} · ` +\n    `${fechaCorta(p.entrada)} al ${fechaCorta(p.salida)} · ${p.personas} pers.${mascota} · ${plata(p.total)}`;\n}\n\n// ---------- Datos ----------\nconst preReservas = filas('Leer PreReservas').filter(p => p.prereserva_id);\nconst calendario = filas('Leer Calendario').filter(b => b.bloqueo_id);\nconst conversaciones = filas('Leer Conversaciones').filter(c => c.chat_id);\n\nconst prPorId = {};\nconst prPorBloqueo = {};\nfor (const p of preReservas) {\n  prPorId[String(p.prereserva_id).trim()] = p;\n  if (p.bloqueo_id) prPorBloqueo[String(p.bloqueo_id).trim()] = p;\n}\n\n// 1) Consultas del día (chats con actividad hoy)\nconst consultas = conversaciones\n  .map(c => ({ c, fh: fechaHora(c.actualizado) }))\n  .filter(x => x.fh.fecha === hoy)\n  .sort((a, b) => a.fh.hora.localeCompare(b.fh.hora));\n\n// 2) Pre-reservas creadas hoy\nconst creadas = preReservas\n  .map(p => ({ p, fh: fechaHora(p.creada) }))\n  .filter(x => x.fh.fecha === hoy)\n  .sort((a, b) => a.fh.hora.localeCompare(b.fh.hora));\n\n// 3) Decisiones del día\n//    - decision_dueno: aprobada / rechazada / vencida (al principio) y « · seña vencida …» (agregado por el Lab 5)\n//    - sena: recibida / rechazada (botones del comprobante)\nconst ETIQUETAS = {\n  aprobada: '✅ aprobada',\n  rechazada: '❌ rechazada',\n  vencida: '⌛ vencida',\n  sena_recibida: '💰 seña recibida',\n  sena_rechazada: '🧾 comprobante rechazado',\n  sena_vencida: '⌛ seña vencida'\n};\nconst decisiones = [];\nfor (const p of preReservas) {\n  const dd = String(p.decision_dueno || '');\n  const m = dd.match(/^\\s*(aprobada|rechazada|vencida)\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (m) {\n    const fh = fechaHora(`${m[2]} ${m[3]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: m[1].toLowerCase(), hora: fh.hora });\n  }\n  const mv = dd.match(/seña vencida\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (mv) {\n    const fh = fechaHora(`${mv[1]} ${mv[2]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: 'sena_vencida', hora: fh.hora });\n  }\n  const ms = String(p.sena || '').match(/^\\s*(recibida|rechazada)\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (ms) {\n    const fh = fechaHora(`${ms[2]} ${ms[3]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: ms[1].toLowerCase() === 'recibida' ? 'sena_recibida' : 'sena_rechazada', hora: fh.hora });\n  }\n}\ndecisiones.sort((a, b) => a.hora.localeCompare(b.hora));\n\n// 4) Pre-reservas todavía PENDIENTES (esperan tu aprobación)\nconst pendientes = preReservas\n  .filter(p => String(p.estado || '').trim().toUpperCase() === 'PENDIENTE')\n  .map(p => {\n    const fh = fechaHora(p.vence);\n    return { p, fh, vencida: fh.fecha !== '' && `${fh.fecha} ${fh.hora}` <= ahoraTexto };\n  })\n  .sort((a, b) => `${a.fh.fecha} ${a.fh.hora}`.localeCompare(`${b.fh.fecha} ${b.fh.hora}`));\n\n// 5) Señas pendientes (aprobadas, esperando la transferencia o tu confirmación)\nconst senasPendientes = preReservas\n  .filter(p => String(p.estado || '').trim().toUpperCase() === 'SENA_PENDIENTE')\n  .map(p => {\n    const fh = fechaHora(p.vence);\n    return { p, fh, vencida: fh.fecha !== '' && `${fh.fecha} ${fh.hora}` <= ahoraTexto };\n  })\n  .sort((a, b) => `${a.fh.fecha} ${a.fh.hora}`.localeCompare(`${b.fh.fecha} ${b.fh.hora}`));\n\n// 6) Entradas de mañana (Calendario CONFIRMADA)\nconst entradas = calendario\n  .filter(b => String(b.estado || '').trim().toUpperCase() === 'CONFIRMADA' && fechaHora(b.entrada).fecha === manana)\n  .map(b => ({ b, p: prPorBloqueo[String(b.bloqueo_id).trim()] || prPorId[String(b.nota || '').trim()] || null }));\n\n// ---------- Mensaje ----------\nconst lineas = [];\nlineas.push(`📊 Resumen del día — ${DIAS[ahora.weekday - 1]} ${ahora.day} de ${MESES[ahora.month - 1]}`);\nlineas.push('');\n\nconst huboMovimientos = consultas.length + creadas.length + decisiones.length > 0;\n\nif (!huboMovimientos) {\n  lineas.push('Sin movimientos hoy.');\n  lineas.push('');\n} else {\n  lineas.push(`💬 Consultas: ${consultas.length} chat(s)`);\n  for (const { c, fh } of consultas) {\n    const intencion = c.ultima_intencion ? ` · ${c.ultima_intencion}` : '';\n    const fechas = c.entrada ? ` · ${fechaCorta(c.entrada)}${c.salida ? ' al ' + fechaCorta(c.salida) : ''}` : '';\n    const personas = c.personas ? ` · ${c.personas} pers.` : '';\n    lineas.push(`• ${fh.hora} chat ${c.chat_id}${intencion}${fechas}${personas}`);\n  }\n  lineas.push('');\n\n  lineas.push(`📝 Pre-reservas nuevas: ${creadas.length}`);\n  for (const { p, fh } of creadas) {\n    lineas.push(`• ${fh.hora} ${describirPR(p)} · ${String(p.estado || '').toUpperCase()}`);\n  }\n  lineas.push('');\n\n  lineas.push(`🗳 Decisiones del día: ${decisiones.length}`);\n  for (const d of decisiones) {\n    lineas.push(`• ${ETIQUETAS[d.tipo]} ${d.hora} · ${describirPR(d.p)}`);\n  }\n  lineas.push('');\n}\n\nlineas.push(`⏳ Pendientes de tu respuesta: ${pendientes.length}`);\nif (pendientes.length === 0) lineas.push('• ninguna');\nfor (const x of pendientes) {\n  const vence = x.fh.fecha ? `${fechaCorta(x.fh.fecha)} ${x.fh.hora}` : 'sin dato';\n  const aviso = x.vencida ? ' (ya venció: se libera en la próxima corrida horaria)' : '';\n  lineas.push(`• ${describirPR(x.p)} · vence ${vence}${aviso}`);\n}\nlineas.push('');\n\nlineas.push(`💰 Señas pendientes: ${senasPendientes.length}`);\nif (senasPendientes.length === 0) lineas.push('• ninguna');\nfor (const x of senasPendientes) {\n  const plazo = x.fh.fecha ? `${fechaCorta(x.fh.fecha)} ${x.fh.hora}` : 'sin dato';\n  const sena = plata((Number(String(x.p.total ?? '').replace(/[^\\d]/g, '')) || 0) * PORC_SENA);\n  const comp = fechaHora(x.p.comprobante);\n  const estadoComp = comp.fecha\n    ? `comprobante recibido ${fechaCorta(comp.fecha)} ${comp.hora}, falta tu confirmación`\n    : 'sin comprobante';\n  const aviso = x.vencida ? ' (ya venció: se libera en la próxima corrida horaria)' : '';\n  lineas.push(`• ${x.p.prereserva_id} · ${x.p.nombre || 'sin nombre'} · ${cabana(x.p.cabana_id)} · ` +\n    `seña ${sena} · plazo ${plazo} · ${estadoComp}${aviso}`);\n}\nlineas.push('');\n\nlineas.push(`🏡 Entradas de mañana (${fechaManana.day}/${fechaManana.month}): ${entradas.length}`);\nif (entradas.length === 0) lineas.push('• ninguna');\nfor (const { b, p } of entradas) {\n  const quien = p\n    ? `${p.nombre || 'sin nombre'} · ${p.personas} pers.${conMascota(p.mascota) ? ' + mascota' : ''}`\n    : (b.origen || b.nota || b.bloqueo_id);\n  lineas.push(`• ${cabana(b.cabana_id)} · hasta ${fechaCorta(b.salida)} · ${quien}`);\n}\nlineas.push('');\nlineas.push(`Generado ${ahora.toFormat('HH:mm')} (hora de Buenos Aires).`);\n\nlet texto = lineas.join('\\n');\nif (texto.length > MAX_LARGO) texto = texto.slice(0, MAX_LARGO) + '\\n…(recortado)';\n\nreturn [{\n  json: {\n    chat_dueno: CHAT_DUENO,\n    texto_resumen: texto,\n    fecha: hoy,\n    consultas_hoy: consultas.length,\n    prereservas_hoy: creadas.length,\n    decisiones_hoy: decisiones.length,\n    pendientes: pendientes.length,\n    senas_pendientes: senasPendientes.length,\n    entradas_manana: entradas.length,\n    sin_movimientos: !huboMovimientos\n  }\n}];"
+        "jsCode": "// Armar resumen (Lab5 - Resumen diario) — Run Once for All Items\n// v13: suma la sección 7, indicadores del día leídos de la hoja Log.\n// Secciones: consultas, pre-reservas nuevas, decisiones del día (incluye la seña),\n// pendientes de respuesta (PENDIENTE), señas pendientes (SENA_PENDIENTE) y entradas de mañana.\nconst CHAT_DUENO = 'TU_CHAT_ID';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst CABANAS = { C1: 'Arrayán', C2: 'Coihue', C3: 'Molle', C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala' };\nconst DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\nconst MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];\nconst MAX_LARGO = 3900; // Telegram admite hasta 4096 caracteres\nconst PORC_SENA = 0.3;\n\nconst ahora = $now.setZone(ZONA);\nconst hoy = ahora.toFormat('yyyy-MM-dd');\nconst manana = ahora.plus({ days: 1 }).toFormat('yyyy-MM-dd');\nconst ahoraTexto = ahora.toFormat('yyyy-MM-dd HH:mm');\nconst fechaManana = ahora.plus({ days: 1 });\n\n// ---------- Utilidades ----------\nfunction filas(nodo) {\n  const vistas = new Set();\n  const salida = [];\n  for (const item of $(nodo).all()) {\n    const j = item.json || {};\n    if (Object.keys(j).length === 0) continue; // ítem vacío de Always Output Data\n    const clave = j.row_number !== undefined ? String(j.row_number) : JSON.stringify(j);\n    if (vistas.has(clave)) continue;\n    vistas.add(clave);\n    salida.push(j);\n  }\n  return salida;\n}\n\n// Devuelve { fecha: 'yyyy-MM-dd', hora: 'HH:mm' } (vacíos si no se puede leer)\nfunction fechaHora(valor) {\n  if (valor === null || valor === undefined || valor === '') return { fecha: '', hora: '' };\n  if (typeof valor === 'number') { // número de serie de Google Sheets\n    const dt = DateTime.fromISO('1899-12-30T00:00:00', { zone: 'UTC' })\n      .plus({ milliseconds: Math.round(valor * 86400000) });\n    return { fecha: dt.toFormat('yyyy-MM-dd'), hora: dt.toFormat('HH:mm') };\n  }\n  const s = String(valor).trim();\n  let fecha = '';\n  let m = s.match(/(\\d{4})-(\\d{1,2})-(\\d{1,2})/);\n  if (m) {\n    fecha = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  } else {\n    m = s.match(/(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})/);\n    if (m) fecha = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  }\n  const h = s.match(/(\\d{1,2}):(\\d{2})/);\n  return { fecha, hora: h ? `${h[1].padStart(2, '0')}:${h[2]}` : '' };\n}\n\nfunction fechaCorta(valor) {\n  const f = fechaHora(valor).fecha;\n  if (!f) return String(valor ?? '');\n  const [a, mes, d] = f.split('-');\n  return `${Number(d)}/${Number(mes)}/${a}`;\n}\n\nfunction plata(n) {\n  const num = Math.round(Number(n) || 0);\n  return '$' + String(num).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n}\n\nfunction cabana(id) {\n  return CABANAS[String(id || '').trim()] || String(id || 'cabaña ?');\n}\n\nfunction conMascota(v) {\n  return v === true || String(v).trim().toUpperCase() === 'TRUE';\n}\n\nfunction describirPR(p) {\n  const mascota = conMascota(p.mascota) ? ' + mascota' : '';\n  return `${p.prereserva_id} · ${p.nombre || 'sin nombre'} · ${cabana(p.cabana_id)} · ` +\n    `${fechaCorta(p.entrada)} al ${fechaCorta(p.salida)} · ${p.personas} pers.${mascota} · ${plata(p.total)}`;\n}\n\n// ---------- Datos ----------\nconst preReservas = filas('Leer PreReservas').filter(p => p.prereserva_id);\nconst calendario = filas('Leer Calendario').filter(b => b.bloqueo_id);\nconst conversaciones = filas('Leer Conversaciones').filter(c => c.chat_id);\n\nconst prPorId = {};\nconst prPorBloqueo = {};\nfor (const p of preReservas) {\n  prPorId[String(p.prereserva_id).trim()] = p;\n  if (p.bloqueo_id) prPorBloqueo[String(p.bloqueo_id).trim()] = p;\n}\n\n// 1) Consultas del día (chats con actividad hoy)\nconst consultas = conversaciones\n  .map(c => ({ c, fh: fechaHora(c.actualizado) }))\n  .filter(x => x.fh.fecha === hoy)\n  .sort((a, b) => a.fh.hora.localeCompare(b.fh.hora));\n\n// 2) Pre-reservas creadas hoy\nconst creadas = preReservas\n  .map(p => ({ p, fh: fechaHora(p.creada) }))\n  .filter(x => x.fh.fecha === hoy)\n  .sort((a, b) => a.fh.hora.localeCompare(b.fh.hora));\n\n// 3) Decisiones del día\n//    - decision_dueno: aprobada / rechazada / vencida (al principio) y « · seña vencida …» (agregado por el Lab 5)\n//    - sena: recibida / rechazada (botones del comprobante)\nconst ETIQUETAS = {\n  aprobada: '✅ aprobada',\n  rechazada: '❌ rechazada',\n  vencida: '⌛ vencida',\n  sena_recibida: '💰 seña recibida',\n  sena_rechazada: '🧾 comprobante rechazado',\n  sena_vencida: '⌛ seña vencida'\n};\nconst decisiones = [];\nfor (const p of preReservas) {\n  const dd = String(p.decision_dueno || '');\n  const m = dd.match(/^\\s*(aprobada|rechazada|vencida)\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (m) {\n    const fh = fechaHora(`${m[2]} ${m[3]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: m[1].toLowerCase(), hora: fh.hora });\n  }\n  const mv = dd.match(/seña vencida\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (mv) {\n    const fh = fechaHora(`${mv[1]} ${mv[2]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: 'sena_vencida', hora: fh.hora });\n  }\n  const ms = String(p.sena || '').match(/^\\s*(recibida|rechazada)\\s+(\\d{4}-\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})/i);\n  if (ms) {\n    const fh = fechaHora(`${ms[2]} ${ms[3]}`);\n    if (fh.fecha === hoy) decisiones.push({ p, tipo: ms[1].toLowerCase() === 'recibida' ? 'sena_recibida' : 'sena_rechazada', hora: fh.hora });\n  }\n}\ndecisiones.sort((a, b) => a.hora.localeCompare(b.hora));\n\n// 4) Pre-reservas todavía PENDIENTES (esperan tu aprobación)\nconst pendientes = preReservas\n  .filter(p => String(p.estado || '').trim().toUpperCase() === 'PENDIENTE')\n  .map(p => {\n    const fh = fechaHora(p.vence);\n    return { p, fh, vencida: fh.fecha !== '' && `${fh.fecha} ${fh.hora}` <= ahoraTexto };\n  })\n  .sort((a, b) => `${a.fh.fecha} ${a.fh.hora}`.localeCompare(`${b.fh.fecha} ${b.fh.hora}`));\n\n// 5) Señas pendientes (aprobadas, esperando la transferencia o tu confirmación)\nconst senasPendientes = preReservas\n  .filter(p => String(p.estado || '').trim().toUpperCase() === 'SENA_PENDIENTE')\n  .map(p => {\n    const fh = fechaHora(p.vence);\n    return { p, fh, vencida: fh.fecha !== '' && `${fh.fecha} ${fh.hora}` <= ahoraTexto };\n  })\n  .sort((a, b) => `${a.fh.fecha} ${a.fh.hora}`.localeCompare(`${b.fh.fecha} ${b.fh.hora}`));\n\n// 6) Entradas de mañana (Calendario CONFIRMADA)\nconst entradas = calendario\n  .filter(b => String(b.estado || '').trim().toUpperCase() === 'CONFIRMADA' && fechaHora(b.entrada).fecha === manana)\n  .map(b => ({ b, p: prPorBloqueo[String(b.bloqueo_id).trim()] || prPorId[String(b.nota || '').trim()] || null }));\n\n// ---------- Mensaje ----------\nconst lineas = [];\nlineas.push(`📊 Resumen del día — ${DIAS[ahora.weekday - 1]} ${ahora.day} de ${MESES[ahora.month - 1]}`);\nlineas.push('');\n\nconst huboMovimientos = consultas.length + creadas.length + decisiones.length > 0;\n\nif (!huboMovimientos) {\n  lineas.push('Sin movimientos hoy.');\n  lineas.push('');\n} else {\n  lineas.push(`💬 Consultas: ${consultas.length} chat(s)`);\n  for (const { c, fh } of consultas) {\n    const intencion = c.ultima_intencion ? ` · ${c.ultima_intencion}` : '';\n    const fechas = c.entrada ? ` · ${fechaCorta(c.entrada)}${c.salida ? ' al ' + fechaCorta(c.salida) : ''}` : '';\n    const personas = c.personas ? ` · ${c.personas} pers.` : '';\n    lineas.push(`• ${fh.hora} chat ${c.chat_id}${intencion}${fechas}${personas}`);\n  }\n  lineas.push('');\n\n  lineas.push(`📝 Pre-reservas nuevas: ${creadas.length}`);\n  for (const { p, fh } of creadas) {\n    lineas.push(`• ${fh.hora} ${describirPR(p)} · ${String(p.estado || '').toUpperCase()}`);\n  }\n  lineas.push('');\n\n  lineas.push(`🗳 Decisiones del día: ${decisiones.length}`);\n  for (const d of decisiones) {\n    lineas.push(`• ${ETIQUETAS[d.tipo]} ${d.hora} · ${describirPR(d.p)}`);\n  }\n  lineas.push('');\n}\n\nlineas.push(`⏳ Pendientes de tu respuesta: ${pendientes.length}`);\nif (pendientes.length === 0) lineas.push('• ninguna');\nfor (const x of pendientes) {\n  const vence = x.fh.fecha ? `${fechaCorta(x.fh.fecha)} ${x.fh.hora}` : 'sin dato';\n  const aviso = x.vencida ? ' (ya venció: se libera en la próxima corrida horaria)' : '';\n  lineas.push(`• ${describirPR(x.p)} · vence ${vence}${aviso}`);\n}\nlineas.push('');\n\nlineas.push(`💰 Señas pendientes: ${senasPendientes.length}`);\nif (senasPendientes.length === 0) lineas.push('• ninguna');\nfor (const x of senasPendientes) {\n  const plazo = x.fh.fecha ? `${fechaCorta(x.fh.fecha)} ${x.fh.hora}` : 'sin dato';\n  const sena = plata((Number(String(x.p.total ?? '').replace(/[^\\d]/g, '')) || 0) * PORC_SENA);\n  const comp = fechaHora(x.p.comprobante);\n  const estadoComp = comp.fecha\n    ? `comprobante recibido ${fechaCorta(comp.fecha)} ${comp.hora}, falta tu confirmación`\n    : 'sin comprobante';\n  const aviso = x.vencida ? ' (ya venció: se libera en la próxima corrida horaria)' : '';\n  lineas.push(`• ${x.p.prereserva_id} · ${x.p.nombre || 'sin nombre'} · ${cabana(x.p.cabana_id)} · ` +\n    `seña ${sena} · plazo ${plazo} · ${estadoComp}${aviso}`);\n}\nlineas.push('');\n\nlineas.push(`🏡 Entradas de mañana (${fechaManana.day}/${fechaManana.month}): ${entradas.length}`);\nif (entradas.length === 0) lineas.push('• ninguna');\nfor (const { b, p } of entradas) {\n  const quien = p\n    ? `${p.nombre || 'sin nombre'} · ${p.personas} pers.${conMascota(p.mascota) ? ' + mascota' : ''}`\n    : (b.origen || b.nota || b.bloqueo_id);\n  lineas.push(`• ${cabana(b.cabana_id)} · hasta ${fechaCorta(b.salida)} · ${quien}`);\n}\nlineas.push('');\n// 7) Indicadores del día (v13): salen de la hoja Log que escribe el Asistente.\n//    Si la hoja todavía no existe o no tiene filas de hoy, la sección no aparece.\nconst esSi = v => v === true || String(v).trim().toUpperCase() === 'TRUE';\nconst num = v => Number(String(v ?? '').replace(',', '.')) || 0;\nlet logHoy = [];\ntry {\n  logHoy = filas('Leer Log').filter(r => r.log_id && fechaHora(r.fecha_hora).fecha === hoy);\n} catch (e) {\n  logHoy = [];\n}\nconst kpi = { respuestas: logHoy.length };\nif (logHoy.length) {\n  const pct = (a, b) => (b ? Math.round(100 * a / b) + ' %' : 's/d');\n  const sinIA = logHoy.filter(r => esSi(r.resuelto_sin_ia)).length;\n  const cotiz = logHoy.filter(r => esSi(r.cotizo));\n  const completas = cotiz.filter(r => esSi(r.respuesta_completa)).length;\n  const derivadas = logHoy.filter(r => esSi(r.derivado)).length;\n  const tiempos = logHoy.map(r => num(r.segundos_respuesta)).filter(s => s > 0);\n  const medio = tiempos.length ? Math.round(tiempos.reduce((a, b) => a + b, 0) / tiempos.length) : null;\n  const costo = logHoy.reduce((a, r) => a + num(r.costo_usd), 0);\n  Object.assign(kpi, { sin_ia: sinIA, cotizaciones: cotiz.length, completas, derivadas, segundos_medio: medio, costo_usd: Number(costo.toFixed(4)) });\n  lineas.push(`📈 Indicadores del día (hoja Log): ${logHoy.length} respuesta(s)`);\n  lineas.push(`• Respuestas completas: ${completas} de ${cotiz.length} cotizaciones (${pct(completas, cotiz.length)}; meta ≥ 90 %)`);\n  lineas.push(`• Resueltas sin IA: ${sinIA} de ${logHoy.length} (${pct(sinIA, logHoy.length)}; meta ≥ 25 %)`);\n  lineas.push(`• Derivadas a una persona: ${derivadas}`);\n  if (medio !== null) lineas.push(`• Tiempo medio de respuesta: ${medio} s (meta < 60 s)`);\n  lineas.push(`• Costo de IA medido: US$ ${costo.toFixed(4).replace('.', ',')}`);\n  lineas.push('');\n}\n\nlineas.push(`Generado ${ahora.toFormat('HH:mm')} (hora de Buenos Aires).`);\n\nlet texto = lineas.join('\\n');\nif (texto.length > MAX_LARGO) texto = texto.slice(0, MAX_LARGO) + '\\n…(recortado)';\n\nreturn [{\n  json: {\n    chat_dueno: CHAT_DUENO,\n    texto_resumen: texto,\n    fecha: hoy,\n    consultas_hoy: consultas.length,\n    prereservas_hoy: creadas.length,\n    decisiones_hoy: decisiones.length,\n    pendientes: pendientes.length,\n    senas_pendientes: senasPendientes.length,\n    entradas_manana: entradas.length,\n    sin_movimientos: !huboMovimientos,\n    indicadores: kpi\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        256,
+        480,
         -160
       ],
       "id": "b7d9c1af-45d7-4b1f-8cd8-94bbaa8206f3",
@@ -154,7 +154,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        480,
+        704,
         -160
       ],
       "id": "be718e97-44bf-4d7c-9fec-b722c7b72ca3",
@@ -166,6 +166,42 @@
         "telegramApi": {
           "id": "lKXKpP5nQOakP4p3",
           "name": "Telegram – arrayanes_tp_bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "ID_DE_TU_PLANILLA",
+          "mode": "list",
+          "cachedResultName": "Arrayanes - TP M4",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Log",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        -160
+      ],
+      "id": "422cc8ea-1ae7-5c7d-a0df-2fea2ab084be",
+      "name": "Leer Log",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0BYAuAE71wqIk0dH",
+          "name": "Google Sheets – tp-mod4"
         }
       }
     }
@@ -209,7 +245,7 @@
       "main": [
         [
           {
-            "node": "Armar resumen",
+            "node": "Leer Log",
             "type": "main",
             "index": 0
           }
@@ -221,6 +257,17 @@
         [
           {
             "node": "Enviar resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Log": {
+      "main": [
+        [
+          {
+            "node": "Armar resumen",
             "type": "main",
             "index": 0
           }

@@ -25,17 +25,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 1788296349,
           "mode": "list",
           "cachedResultName": "PreReservas",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=1788296349"
         },
         "options": {}
       },
@@ -61,17 +61,17 @@
       "parameters": {
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 271978480,
           "mode": "list",
           "cachedResultName": "Calendario",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=271978480"
         },
         "options": {}
       },
@@ -95,7 +95,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Detectar vencidas — Lab 5\n// Caso A: pre-reserva PENDIENTE con vence pasado -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// Caso B: bloqueo PENDIENTE vencido sin pre-reserva -> LIBERADA, aviso solo al dueño\n// Caso C: pre-reserva SENA_PENDIENTE (aprobada, esperando la seña) con vence pasado\n//         -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// No toca bloqueos cuya pre-reserva ya esté decidida (CONFIRMADA, RECHAZADA, etc.)\n// Textos sin guion bajo ni asterisco: los Telegram de este flujo no tienen Parse Mode.\n\nconst CHAT_DUENO = '294973184';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim().replace(/^'/, '');\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst vencido = v => txt(v) !== '' && txt(v) <= ahoraTxt;\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst unicas = (items, clave) => {\n  const vistas = new Set();\n  const out = [];\n  for (const it of items) {\n    const r = it.json || {};\n    if (!txt(r[clave])) continue;\n    const k = txt(r.row_number) || txt(r[clave]);\n    if (vistas.has(k)) continue;\n    vistas.add(k);\n    out.push(r);\n  }\n  return out;\n};\n\nconst pres = unicas($('Leer PreReservas').all(), 'prereserva_id');\nconst bloqueos = unicas($('Leer Calendario').all(), 'bloqueo_id');\n\nconst blPorId = {};\nfor (const b of bloqueos) blPorId[txt(b.bloqueo_id)] = b;\n\n// Bloqueos que tienen alguna pre-reserva asociada (por bloqueo_id o por la nota)\nconst blConPre = new Set();\nfor (const p of pres) {\n  if (txt(p.bloqueo_id)) blConPre.add(txt(p.bloqueo_id));\n}\nfor (const b of bloqueos) {\n  const nota = txt(b.nota);\n  if (nota && pres.some(p => txt(p.prereserva_id) === nota)) blConPre.add(txt(b.bloqueo_id));\n}\n\nconst salida = [];\nconst marca = ahora.toFormat('yyyy-MM-dd HH:mm');\n\n// Caso A: pre-reservas pendientes vencidas\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'prereserva',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: `vencida ${marca} (sin respuesta)`,\n      texto_huesped:\n        `${nombre}, la pre-reserva de la cabaña ${cab} ${fechas} venció sin confirmación, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Pre-reserva vencida sin respuesta: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de ese pedido ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso C: pre-reservas aprobadas cuya seña no llegó a tiempo\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'SENA_PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n  const anterior = txt(p.decision_dueno);\n  const comprobante = txt(p.comprobante);\n  const detalleComprobante = comprobante\n    ? `Había llegado un comprobante el ${comprobante} que no se confirmó a tiempo.`\n    : `No llegó ningún comprobante.`;\n\n  salida.push({\n    json: {\n      tipo: 'sena_vencida',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: (anterior ? `${anterior} · ` : '') + `seña vencida ${marca}`,\n      texto_huesped:\n        `${nombre}, venció el plazo para la seña de tu pre-reserva de la cabaña ${cab} ${fechas}, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Seña vencida: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas} (plazo ${txt(p.vence)})\\n` +\n        `${detalleComprobante}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de la seña ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso B: bloqueos pendientes vencidos sin pre-reserva\nfor (const b of bloqueos) {\n  if (txt(b.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(b.vence)) continue;\n  if (blConPre.has(txt(b.bloqueo_id))) continue; // lo manejan los casos A o C, o ya está decidido\n\n  const cab = CABANAS[txt(b.cabana_id)] || txt(b.cabana_id);\n  const fechas = `del ${ddmm(b.entrada)} al ${ddmm(b.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'bloqueo_suelto',\n      tiene_prereserva: false,\n      prereserva_id: '',\n      bloqueo_id: txt(b.bloqueo_id),\n      bloqueo_encontrado: true,\n      chat_id: '',\n      chat_dueno: CHAT_DUENO,\n      nombre: '',\n      cabana_id: txt(b.cabana_id),\n      cabana: cab,\n      entrada: txt(b.entrada),\n      salida: txt(b.salida),\n      vence: txt(b.vence),\n      estado_pre: '',\n      estado_bl: 'LIBERADA',\n      decision_dueno: '',\n      texto_huesped: '',\n      texto_dueno:\n        `⏰ Bloqueo vencido sin pre-reserva: ${txt(b.bloqueo_id)}\\n` +\n        `${cab} · ${fechas} (vencía ${txt(b.vence)})\\n` +\n        `Se liberó en el Calendario.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\nreturn salida;"
+        "jsCode": "// Detectar vencidas — Lab 5\n// Caso A: pre-reserva PENDIENTE con vence pasado -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// Caso B: bloqueo PENDIENTE vencido sin pre-reserva -> LIBERADA, aviso solo al dueño\n// Caso C: pre-reserva SENA_PENDIENTE (aprobada, esperando la seña) con vence pasado\n//         -> VENCIDA / LIBERADA, aviso a huésped y dueño\n// No toca bloqueos cuya pre-reserva ya esté decidida (CONFIRMADA, RECHAZADA, etc.)\n// Textos sin guion bajo ni asterisco: los Telegram de este flujo no tienen Parse Mode.\n\nconst CHAT_DUENO = 'TU_CHAT_ID';\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim().replace(/^'/, '');\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst vencido = v => txt(v) !== '' && txt(v) <= ahoraTxt;\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst unicas = (items, clave) => {\n  const vistas = new Set();\n  const out = [];\n  for (const it of items) {\n    const r = it.json || {};\n    if (!txt(r[clave])) continue;\n    const k = txt(r.row_number) || txt(r[clave]);\n    if (vistas.has(k)) continue;\n    vistas.add(k);\n    out.push(r);\n  }\n  return out;\n};\n\nconst pres = unicas($('Leer PreReservas').all(), 'prereserva_id');\nconst bloqueos = unicas($('Leer Calendario').all(), 'bloqueo_id');\n\nconst blPorId = {};\nfor (const b of bloqueos) blPorId[txt(b.bloqueo_id)] = b;\n\n// Bloqueos que tienen alguna pre-reserva asociada (por bloqueo_id o por la nota)\nconst blConPre = new Set();\nfor (const p of pres) {\n  if (txt(p.bloqueo_id)) blConPre.add(txt(p.bloqueo_id));\n}\nfor (const b of bloqueos) {\n  const nota = txt(b.nota);\n  if (nota && pres.some(p => txt(p.prereserva_id) === nota)) blConPre.add(txt(b.bloqueo_id));\n}\n\nconst salida = [];\nconst marca = ahora.toFormat('yyyy-MM-dd HH:mm');\n\n// Caso A: pre-reservas pendientes vencidas\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'prereserva',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: `vencida ${marca} (sin respuesta)`,\n      texto_huesped:\n        `${nombre}, la pre-reserva de la cabaña ${cab} ${fechas} venció sin confirmación, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Pre-reserva vencida sin respuesta: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de ese pedido ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso C: pre-reservas aprobadas cuya seña no llegó a tiempo\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'SENA_PENDIENTE') continue;\n  if (!vencido(p.vence)) continue;\n\n  const bl = blPorId[txt(p.bloqueo_id)];\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const nombre = txt(p.nombre) || 'Hola';\n  const fechas = `del ${ddmm(p.entrada)} al ${ddmm(p.salida)}`;\n  const anterior = txt(p.decision_dueno);\n  const comprobante = txt(p.comprobante);\n  const detalleComprobante = comprobante\n    ? `Había llegado un comprobante el ${comprobante} que no se confirmó a tiempo.`\n    : `No llegó ningún comprobante.`;\n\n  salida.push({\n    json: {\n      tipo: 'sena_vencida',\n      tiene_prereserva: true,\n      prereserva_id: txt(p.prereserva_id),\n      bloqueo_id: txt(p.bloqueo_id),\n      bloqueo_encontrado: !!bl,\n      chat_id: txt(p.chat_id),\n      chat_dueno: CHAT_DUENO,\n      nombre: txt(p.nombre),\n      cabana_id: txt(p.cabana_id),\n      cabana: cab,\n      entrada: txt(p.entrada),\n      salida: txt(p.salida),\n      vence: txt(p.vence),\n      estado_pre: 'VENCIDA',\n      estado_bl: 'LIBERADA',\n      decision_dueno: (anterior ? `${anterior} · ` : '') + `seña vencida ${marca}`,\n      texto_huesped:\n        `${nombre}, venció el plazo para la seña de tu pre-reserva de la cabaña ${cab} ${fechas}, ` +\n        `así que liberamos esas fechas. Si todavía te interesa, escribinos y vemos la disponibilidad de nuevo.`,\n      texto_dueno:\n        `⏰ Seña vencida: ${txt(p.prereserva_id)}\\n` +\n        `${txt(p.nombre)} · ${cab} · ${fechas} (plazo ${txt(p.vence)})\\n` +\n        `${detalleComprobante}\\n` +\n        `Se liberaron las fechas y se avisó al huésped. Los botones de la seña ya no sirven.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\n// Caso B: bloqueos pendientes vencidos sin pre-reserva\nfor (const b of bloqueos) {\n  if (txt(b.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (!vencido(b.vence)) continue;\n  if (blConPre.has(txt(b.bloqueo_id))) continue; // lo manejan los casos A o C, o ya está decidido\n\n  const cab = CABANAS[txt(b.cabana_id)] || txt(b.cabana_id);\n  const fechas = `del ${ddmm(b.entrada)} al ${ddmm(b.salida)}`;\n\n  salida.push({\n    json: {\n      tipo: 'bloqueo_suelto',\n      tiene_prereserva: false,\n      prereserva_id: '',\n      bloqueo_id: txt(b.bloqueo_id),\n      bloqueo_encontrado: true,\n      chat_id: '',\n      chat_dueno: CHAT_DUENO,\n      nombre: '',\n      cabana_id: txt(b.cabana_id),\n      cabana: cab,\n      entrada: txt(b.entrada),\n      salida: txt(b.salida),\n      vence: txt(b.vence),\n      estado_pre: '',\n      estado_bl: 'LIBERADA',\n      decision_dueno: '',\n      texto_huesped: '',\n      texto_dueno:\n        `⏰ Bloqueo vencido sin pre-reserva: ${txt(b.bloqueo_id)}\\n` +\n        `${cab} · ${fechas} (vencía ${txt(b.vence)})\\n` +\n        `Se liberó en el Calendario.`,\n      revisado: ahoraTxt\n    }\n  });\n}\n\nreturn salida;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -111,17 +111,17 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 271978480,
           "mode": "list",
           "cachedResultName": "Calendario",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=271978480"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=271978480"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -285,17 +285,17 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 1788296349,
           "mode": "list",
           "cachedResultName": "PreReservas",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=1788296349"
         },
         "columns": {
           "mappingMode": "defineBelow",
@@ -544,7 +544,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Detectar recordatorios — Lab 5\n// Pre-reserva PENDIENTE, sin vencer, con 4 h o más desde que se creó\n// y sin recordatorio enviado -> un recordatorio al dueño con los botones\n\nconst CHAT_DUENO = '294973184';\nconst HORAS_RECORDATORIO = 4;\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst vistas = new Set();\nconst pres = [];\nfor (const it of $('Leer PreReservas').all()) {\n  const r = it.json || {};\n  if (!txt(r.prereserva_id)) continue;\n  const k = txt(r.row_number) || txt(r.prereserva_id);\n  if (vistas.has(k)) continue;\n  vistas.add(k);\n  pres.push(r);\n}\n\nconst salida = [];\n\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (txt(p.recordatorio) !== '') continue;               // ya se mandó\n  if (txt(p.vence) !== '' && txt(p.vence) <= ahoraTxt) continue; // ya venció: lo maneja Detectar vencidas\n\n  const creada = DateTime.fromFormat(txt(p.creada), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  if (!creada.isValid) continue;\n  if (ahora < creada.plus({ hours: HORAS_RECORDATORIO })) continue; // todavía no pasaron 4 h\n\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const vence = DateTime.fromFormat(txt(p.vence), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  const venceTxt = vence.isValid\n    ? `${DIAS[vence.weekday]} ${vence.toFormat('dd/MM')} a las ${vence.toFormat('HH:mm')}`\n    : txt(p.vence);\n  const horas = Math.floor(ahora.diff(creada, 'hours').hours);\n\n  salida.push({\n    json: {\n      prereserva_id: txt(p.prereserva_id),\n      chat_dueno: CHAT_DUENO,\n      recordatorio: ahoraTxt,\n      callback_aprobar: `aprobar:${txt(p.prereserva_id)}`,\n      callback_rechazar: `rechazar:${txt(p.prereserva_id)}`,\n      texto_dueno:\n        `🔔 Recordatorio: pre-reserva sin respuesta (hace ${horas} h)\\n` +\n        `${txt(p.prereserva_id)}\\n` +\n        `Huésped: ${txt(p.nombre)} (chat ${txt(p.chat_id)})\\n` +\n        `Cabaña: ${cab} (${txt(p.cabana_id)})\\n` +\n        `Del ${ddmm(p.entrada)} al ${ddmm(p.salida)}, ${txt(p.personas)} personas\\n` +\n        `Vence el ${venceTxt}. Si no respondés, se libera sola.\\n` +\n        `¿La aprobás?`\n    }\n  });\n}\n\nreturn salida;"
+        "jsCode": "// Detectar recordatorios — Lab 5\n// Pre-reserva PENDIENTE, sin vencer, con 4 h o más desde que se creó\n// y sin recordatorio enviado -> un recordatorio al dueño con los botones\n\nconst CHAT_DUENO = 'TU_CHAT_ID';\nconst HORAS_RECORDATORIO = 4;\nconst ZONA = 'America/Argentina/Buenos_Aires';\nconst ahora = $now.setZone(ZONA);\nconst ahoraTxt = ahora.toFormat('yyyy-MM-dd HH:mm');\n\nconst CABANAS = {\n  C1: 'Arrayán', C2: 'Coihue', C3: 'Molle',\n  C4: 'Espinillo', C5: 'Algarrobo', C6: 'Tala'\n};\n\nconst txt = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst ddmm = f => {\n  const p = txt(f).split('-');\n  return p.length === 3 ? `${p[2]}/${p[1]}` : txt(f);\n};\nconst DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];\n\n// Leer filas sin duplicados (por row_number) y sin el ítem vacío de Always Output Data\nconst vistas = new Set();\nconst pres = [];\nfor (const it of $('Leer PreReservas').all()) {\n  const r = it.json || {};\n  if (!txt(r.prereserva_id)) continue;\n  const k = txt(r.row_number) || txt(r.prereserva_id);\n  if (vistas.has(k)) continue;\n  vistas.add(k);\n  pres.push(r);\n}\n\nconst salida = [];\n\nfor (const p of pres) {\n  if (txt(p.estado).toUpperCase() !== 'PENDIENTE') continue;\n  if (txt(p.recordatorio) !== '') continue;               // ya se mandó\n  if (txt(p.vence) !== '' && txt(p.vence) <= ahoraTxt) continue; // ya venció: lo maneja Detectar vencidas\n\n  const creada = DateTime.fromFormat(txt(p.creada), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  if (!creada.isValid) continue;\n  if (ahora < creada.plus({ hours: HORAS_RECORDATORIO })) continue; // todavía no pasaron 4 h\n\n  const cab = CABANAS[txt(p.cabana_id)] || txt(p.cabana_id);\n  const vence = DateTime.fromFormat(txt(p.vence), 'yyyy-MM-dd HH:mm', { zone: ZONA });\n  const venceTxt = vence.isValid\n    ? `${DIAS[vence.weekday]} ${vence.toFormat('dd/MM')} a las ${vence.toFormat('HH:mm')}`\n    : txt(p.vence);\n  const horas = Math.floor(ahora.diff(creada, 'hours').hours);\n\n  salida.push({\n    json: {\n      prereserva_id: txt(p.prereserva_id),\n      chat_dueno: CHAT_DUENO,\n      recordatorio: ahoraTxt,\n      callback_aprobar: `aprobar:${txt(p.prereserva_id)}`,\n      callback_rechazar: `rechazar:${txt(p.prereserva_id)}`,\n      texto_dueno:\n        `🔔 Recordatorio: pre-reserva sin respuesta (hace ${horas} h)\\n` +\n        `${txt(p.prereserva_id)}\\n` +\n        `Huésped: ${txt(p.nombre)} (chat ${txt(p.chat_id)})\\n` +\n        `Cabaña: ${cab} (${txt(p.cabana_id)})\\n` +\n        `Del ${ddmm(p.entrada)} al ${ddmm(p.salida)}, ${txt(p.personas)} personas\\n` +\n        `Vence el ${venceTxt}. Si no respondés, se libera sola.\\n` +\n        `¿La aprobás?`\n    }\n  });\n}\n\nreturn salida;"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -609,17 +609,17 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M",
+          "value": "ID_DE_TU_PLANILLA",
           "mode": "list",
           "cachedResultName": "Arrayanes - TP M4",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit?usp=drivesdk"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
           "value": 1788296349,
           "mode": "list",
           "cachedResultName": "PreReservas",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kN51UhsRJ-sqTKlBVomV-UvNYnKknqX7kDbUp17Sb2M/edit#gid=1788296349"
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/ID_DE_TU_PLANILLA/edit#gid=1788296349"
         },
         "columns": {
           "mappingMode": "defineBelow",
