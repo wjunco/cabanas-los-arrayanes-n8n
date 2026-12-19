@@ -8,9 +8,9 @@ Asistente por Telegram para un complejo de cabañas (caso ficticio). Responde co
 
 ## Demo
 
-Recorrido completo grabado el 14/12/2026 (2:39, sin audio): consulta → cotización → pre-reserva → aprobación del dueño → seña con comprobante → reserva confirmada, más un caso de fechas ocupadas, una derivación al dueño, el manejo de errores y el resumen diario.
+Recorrido completo de la prueba real del 14/12/2026 (2:50, narrado y con subtítulos): consulta → cotización → pre-reserva → aprobación del dueño → seña con comprobante → reserva confirmada, más un caso de fechas ocupadas, una derivación al dueño, el manejo de errores y el resumen diario.
 
-https://github.com/user-attachments/assets/4052befb-7522-43c0-912a-022fb7411299
+https://github.com/user-attachments/assets/e5ca1fc7-cc7b-4a38-8c9b-ca0828305d0d
 
 ## Workflows
 
